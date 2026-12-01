@@ -1,0 +1,2954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Starlight Leap — a side-scrolling platform adventure</title>
+<meta name="description" content="Run, jump and stomp through 12 hand-built levels in 3 worlds with Nova the Star Hopper. Bump Glow Blocks, toss embers, bowl shells through critters, and bank Star Coins that never reset.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+<meta property="og:title" content="Starlight Leap — a side-scrolling platform adventure">
+<meta property="og:description" content="A code-drawn platformer: 4 levels, 3 critter types, power-ups, moving platforms and a Star Coin bank that never resets.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://starlightleap.goldtouchstudio.com/">
+<meta property="og:url" content="https://starlightleap.goldtouchstudio.com/">
+<meta name="twitter:card" content="summary">
+<style>
+  :root{
+    --bg:#0d1026; --ink:#f2ead8; --muted:#a7add6; --accent:#ffd166; --on-accent:#231a04;
+    --panel:#171a2e; --line:#3a3f63; --ok:#37d67a; --bad:#ef476f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;min-height:100vh;}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 10px 8px;}
+  header{padding:10px 0 0;text-align:center;}
+  .logo{font-size:26px;font-weight:800;letter-spacing:-.5px;}
+  .logo span{color:var(--accent);}
+  .hud{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px;}
+  .hud .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 11px;font-size:14px;font-weight:700;}
+  .hud .stat small{display:block;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+  .level-row{max-width:520px;margin:2px auto 6px;text-align:center;font-size:13px;color:var(--muted);}
+  .level-bar{height:8px;background:var(--panel);border-radius:99px;overflow:hidden;margin-top:4px;border:1px solid var(--line);}
+  .level-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .4s;}
+  #stage{position:relative;width:100%;max-width:1000px;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);background:#101736;}
+  canvas#game{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;}
+  .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 4px;}
+  .btn{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:11px 18px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;touch-action:manipulation;min-height:48px;}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);}
+  .btn.big{font-size:22px;padding:16px 44px;border-radius:16px;box-shadow:0 8px 24px rgba(255,209,102,.35);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;font-size:15px;}
+  .panel h3{font-size:18px;margin-bottom:8px;}
+  .panel p{margin-bottom:8px;color:var(--muted);}
+  .panel p b{color:var(--ink);}
+  .shop-item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);}
+  .shop-item:last-child{border-bottom:none;}
+  .shop-item .info{flex:1;}
+  .shop-item .info .nm{font-weight:800;font-size:16px;}
+  .shop-item .info .ds{font-size:13px;color:var(--muted);}
+  .save-note{font-size:13.5px;color:var(--ok);font-weight:700;}
+  #overlay{position:fixed;inset:0;background:rgba(5,6,16,.72);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;}
+  #overlay[hidden]{display:none;}
+  .overlay-card{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:18px;max-width:520px;width:100%;padding:26px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5);max-height:92vh;overflow:auto;}
+  .overlay-card h2{font-size:1.7rem;margin:.15em 0 .25em;}
+  .overlay-card p{color:var(--muted);margin-bottom:8px;}
+  .overlay-card p b{color:var(--ink);}
+  .lvl-grid{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;}
+  .tally{margin:10px auto;text-align:left;max-width:300px;font-size:16px;}
+  .tally div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);}
+  .tally div:last-child{border-bottom:none;font-weight:800;color:var(--accent);}
+  /* touch controls: floating stick (left) + JUMP / ACTION (right). The layer
+     exists only during play (body.pc-playing) on touch devices, so the
+     controls never sit on top of the menus — and they hug the extreme
+     bottom corners, off the central play area. */
+  #touch{position:absolute;inset:0;display:none;z-index:5;pointer-events:none;touch-action:none;}
+  @media (pointer:coarse){ body.pc-playing #touch{display:block;} }
+  #stickZone{position:absolute;left:0;bottom:0;width:46%;height:66%;pointer-events:auto;touch-action:none;}
+  #stickBase{position:absolute;width:118px;height:118px;border-radius:50%;border:3px solid rgba(255,255,255,.92);background:rgba(8,10,24,.62);box-shadow:0 0 0 5px rgba(0,0,0,.22),0 0 22px rgba(0,0,0,.5),inset 0 0 18px rgba(0,0,0,.35);display:none;transform:translate(-50%,-50%);pointer-events:none;}
+  #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,209,102,.94);border:3px solid #ffffff;box-shadow:0 2px 10px rgba(0,0,0,.55);transform:translate(-50%,-50%);}
+  /* shaded gradient pads behind the two control corners, so the controls
+     sit on their own dark furniture layer and never blend into gameplay.
+     They live inside #touch, which only exists during play — so they are
+     gone whenever a dialog/menu is up. */
+  .ctrlShade{position:absolute;bottom:0;width:54%;height:48%;pointer-events:none;}
+  .shadeL{left:0;background:radial-gradient(120% 105% at 0% 100%,rgba(4,5,14,.52),rgba(4,5,14,0) 70%);}
+  .shadeR{right:0;background:radial-gradient(120% 105% at 100% 100%,rgba(4,5,14,.52),rgba(4,5,14,0) 70%);}
+  #btnZone{position:absolute;right:0;bottom:0;display:flex;align-items:flex-end;gap:14px;padding:0 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none;}
+  .tbtn{pointer-events:auto;border-radius:50%;border:3px solid rgba(255,255,255,.92);background:rgba(8,10,24,.68);box-shadow:0 4px 16px rgba(0,0,0,.5),0 0 0 4px rgba(0,0,0,.18),inset 0 0 14px rgba(0,0,0,.3);color:#fff;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;line-height:1.05;}
+  .tbtn.on{background:rgba(255,209,102,.65);color:#231a04;}
+  .tbtn small{font-size:10px;display:block;font-weight:700;}
+  #tJump{width:76px;height:76px;font-size:22px;}
+  #tAct{width:68px;height:68px;font-size:19px;margin-bottom:6px;}
+  .workshop{text-align:center;margin:14px 0 4px;}
+  .workshop a{color:var(--accent);font-weight:700;text-decoration:none;}
+  footer{text-align:center;color:var(--muted);font-size:13.5px;padding:8px 0 18px;}
+  footer a{color:var(--accent);font-weight:700;text-decoration:none;}
+
+  /* GFX PASS - polished chrome (visual only) */
+  .hud .stat{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02)),var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.12);}
+  .btn{transition:transform .08s ease,box-shadow .15s ease,filter .15s ease;box-shadow:0 2px 6px rgba(0,0,0,.25);}
+  .btn:hover{filter:brightness(1.12);box-shadow:0 4px 14px rgba(0,0,0,.35);}
+  .btn:active{transform:scale(.96);}
+  .btn.primary{box-shadow:0 4px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);}
+  .overlay-card{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),var(--panel);border:1px solid rgba(255,209,102,.35);}
+  #stage{box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06),0 0 44px rgba(110,195,255,.12);}
+  .level-fill{background:linear-gradient(90deg,var(--accent),#ffd166);}
+
+  /* ART DIRECTION PASS - elegant type: serif display headings, letterspaced labels */
+  .overlay-card h2{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;font-weight:600;letter-spacing:.045em;}
+  .overlay-card h3{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;letter-spacing:.03em;}
+  h1{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;letter-spacing:.05em;font-weight:600;}
+</style>
+<style>
+/* PLAYCHROME */
+#ovStart,#ovGo{min-height:76px!important;font-size:1.5rem!important;padding:18px 44px!important;min-width:min(300px,82vw)}
+body.pc-playing .controls{display:none!important}
+body.pc-playing header .logo{display:none!important}
+body.pc-playing footer,body.pc-playing .workshop{display:none!important}
+body.pc-playing .sg-storebtn{display:none!important}
+body.pc-playing header .hud,body.pc-playing .level-row{pointer-events:none!important}
+body.pc-playing #touch{touch-action:none}
+#pcPauseBtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:6000;width:56px;height:56px;border-radius:50%;border:2px solid var(--line,#3a3f63);background:var(--panel,#171a2e);color:var(--ink,#f2ead8);font-size:22px;display:none;cursor:pointer;touch-action:manipulation}
+body.pc-playing #pcPauseBtn{display:block}
+#pcProxies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+#pcProxies .btn{margin:0}
+#overlay{z-index:6500}
+#teachToast{position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:58;background:rgba(10,12,28,.88);color:#ffe9a8;border:1px solid rgba(255,209,102,.6);border-radius:999px;padding:10px 20px;font-size:1.05rem;font-weight:800;text-align:center;pointer-events:none;max-width:88vw;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+/* FULL-SCREEN PLAY: the stage fills the whole viewport, the header shrinks
+   to a slim display-only sliver across the top, and panels opened from the
+   pause menu float above the stage as cards */
+body.pc-playing{overflow:hidden}
+body.pc-playing #stage{position:fixed;inset:0;width:100%;height:100%;max-width:none;border-radius:0;z-index:50}
+body.pc-playing canvas#game{width:100%;height:100%}
+body.pc-playing header{position:fixed;top:0;left:0;right:0;z-index:55;padding:4px 76px 12px 6px;background:linear-gradient(180deg,rgba(5,6,16,.55),rgba(5,6,16,0));pointer-events:none;text-align:left}
+body.pc-playing header .hud{margin:0;flex-wrap:nowrap;justify-content:flex-start;gap:4px;overflow:hidden}
+body.pc-playing header .hud .stat{padding:2px 7px;font-size:11px;border-radius:8px;background:rgba(23,26,46,.72);white-space:nowrap}
+body.pc-playing header .hud .stat small{display:inline;font-size:9px;margin-right:3px}
+body.pc-playing .level-row{display:none!important}
+body.pc-playing .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6600;width:min(560px,94vw);max-height:88vh;overflow:auto;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">⭐ Starlight <span>Leap</span></div>
+    <div class="hud">
+      <div class="stat"><small>Score</small><span id="hudScore">0</span></div>
+      <div class="stat"><small>Coins</small><span id="hudCoins">0</span></div>
+      <div class="stat"><small>Lives</small><span id="hudLives">3</span></div>
+      <div class="stat"><small>Time</small><span id="hudTime">0:00</span></div>
+      <div class="stat"><small>Level</small><span id="hudLevel">—</span></div>
+      <div class="stat"><small>Star Coins bank</small><span id="hudBank">0</span></div>
+      <div class="stat"><small>Gold</small><span id="hudGold">0</span></div>
+      <div class="stat"><small>Shards</small><span id="hudShards">0/3</span></div>
+    </div>
+    <div class="level-row"><span id="levelLabel">Leap Level 1</span><div class="level-bar"><div class="level-fill" id="levelFill" style="width:0%"></div></div></div>
+  </header>
+
+  <div id="stage">
+    <canvas id="game" width="960" height="480"></canvas>
+    <div id="touch">
+      <div class="ctrlShade shadeL"></div>
+      <div class="ctrlShade shadeR"></div>
+      <div id="stickZone">
+        <div id="stickBase"><div id="stickKnob"></div></div>
+      </div>
+      <div id="btnZone">
+        <div class="tbtn" id="tAct">✦<small>action</small></div>
+        <div class="tbtn" id="tJump">A<small>jump</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn primary" id="pauseBtn">⏸ Pause</button>
+    <button type="button" class="btn" id="howBtn">❓ How to play</button>
+    <button type="button" class="btn" id="shopBtn">⬆ Upgrades</button>
+    <button type="button" class="btn" id="boostBtn">⚡ Star Coin packs</button>
+    <button type="button" class="btn" id="restartBtn">↺ Restart level</button>
+    <button type="button" class="btn" id="mapBtn">🗺 World map</button>
+    <button type="button" class="btn" id="muteBtn">🔊 Sound on</button>
+  </div>
+
+  <div class="panel" id="howPanel" hidden>
+    <h3>❓ How to play — Starlight Leap</h3>
+    <p><b>Run &amp; jump</b> with ← → (or A / D). <b>Jump</b> with Space, ↑ or W — hold it to jump higher, tap it for a hop. On a touch screen the game goes full-screen: run with the <b>left-thumb stick</b> (it appears where your thumb lands), jump with the big <b>A button</b>, and use <b>✦ ACTION</b> to toss embers or hold it to sprint. Reach the <b>goal banner</b> at the end of each level — touching it raises the fireworks, and finishing before par time earns a bonus. <b>Star Hop:</b> tap JUMP once more while airborne for a mid-air second jump — landing, a stomp bounce or a spring refreshes it.</p>
+    <p><b>Secrets:</b> some blocks are <b>invisible</b> — jump and bump the empty air where a coin arc looks broken. A leaf-marked block grows a <b>sky vine</b>: hold JUMP to climb to a bonus strip overhead. <b>Brick blocks shatter</b> for points — and a few hide coins. Secrets are never needed to finish a level.</p>
+    <p><b>Bump Glow Blocks from below</b> for coins and power-ups: a <b>Sun Berry</b> makes Nova big (one extra hit), an <b>Ember Flower</b> lets big Nova throw bouncing embers with <b>X</b> or <b>F</b>, and a <b>Moon Sparkle</b> makes her untouchable for a few seconds. Big Nova smashes brick blocks by bumping them.</p>
+    <p><b>Worked example:</b> tap JUMP again right as you land on a Pebble Pup to bounce twice as high — chain stomps like that to reach high coins. Stomp a Shellback Snail twice and its shell flies off bowling through every critter in its path.</p>
+    <p><b>Star Shards:</b> 3 are hidden in every level on high routes and spring routes — grab them all in a world for a hero trail, and all 36 for a <b>+10% Gold bonus</b> on big bank conversions. <b>Bounce springs</b> (Crystal Cavern onward) launch Nova sky-high, and a big <b>gate guardian</b> guards the gate in levels 4, 8 and 12 — stomp it 3 times, watching for its telegraphed charge. In the Sky world, grab the <b>Feather pickup</b> to glide for a while even without the shelf item.</p>
+    <p><b>Coins:</b> 100 coins = an extra life. Every coin, stomp and level you finish also earns <b>Star Coins</b> for your bank — the bank <b>never resets</b>, and Star Coins buy permanent upgrades. Small Nova hit = a lost life; big Nova hit = shrink. Don't fall in the pits!</p>
+    <button type="button" class="btn primary" id="howClose">Got it — back to the game</button>
+  </div>
+
+  <div class="panel" id="shopPanel" hidden>
+    <h3>⬆ Upgrade Shop — spend your Star Coins</h3>
+    <p>Permanent upgrades last forever. Your bank: <b><span id="shopBank">0</span> Star Coins</b></p>
+    <p class="save-note">💾 Your items and progress save automatically.</p>
+    <div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;">
+      <h3 style="margin-bottom:6px;">🏦 Bank</h3>
+      <p>Bank: <b><span id="bankCoins">0</span> Star Coins</b> · Gold: <b><span id="bankGold">0</span> Gold</b></p>
+      <p>Rate: <b>100 Star Coins = 1 Gold</b>. Conversion spends bank coins only — your Leap Level (lifetime earned) never drops.</p>
+      <p>Gold is earned by converting Star Coins you collect — Gold is never sold for cash.</p>
+      <p id="bankBonusLine"></p>
+      <p>
+        <button type="button" class="btn primary" id="conv100">Convert 100</button>
+        <button type="button" class="btn primary" id="conv1000">Convert 1,000</button>
+        <button type="button" class="btn primary" id="convMax">Convert Max</button>
+      </p>
+      <p id="bankNote" style="color:var(--accent);font-weight:700;"></p>
+    </div>
+    <h3 style="margin:12px 0 4px;">✨ Premium — pay with Gold or Star Coins</h3>
+    <p>Every premium item has two routes: Gold, or Star Coins at <b>150 coins per Gold</b>. Both routes are always available.</p>
+    <div id="goldItems"></div>
+    <h3 style="margin:12px 0 4px;">⬆ Upgrades — Star Coins</h3>
+    <div id="shopItems"></div>
+    <button type="button" class="btn" id="shopClose" style="margin-top:12px;">Close shop</button>
+  </div>
+
+  <div class="panel" id="boostPanel" hidden>
+    <h3>⚡ Boosts — Star Coin packs</h3>
+    <p>Short on Star Coins? Boost packs top up your bank with the same Star Coins you earn by playing — they spend on the upgrade shop exactly the same way. <b>Buying is only a shortcut, never a requirement</b> — everything here can be earned by playing.</p>
+    <p><b>Honest bit:</b> bought Star Coins spend like earned ones but do <b>not</b> raise your Leap Level — only Star Coins earned by playing count toward it.</p>
+    <p class="save-note">💾 Purchased Star Coins are saved to your bank the moment they land.</p>
+    <div id="boostItems"></div>
+    <p id="boostNote" style="color:var(--accent);font-weight:700;"></p>
+    <button type="button" class="btn" id="boostClose" style="margin-top:12px;">Close</button>
+  </div>
+
+  <section class="workshop">
+    <p class="workshop-main"><a href="https://www.sglifeinsurance.com/apps/">More Life Apps</a> · <a href="https://www.sglifeinsurance.com/games/">Play Games</a></p>
+  </section>
+  <footer>Starlight Leap — an original code-drawn platform adventure.<br>Made in Las Vegas.</footer>
+</div>
+
+<div id="overlay">
+  <div class="overlay-card" id="overlayCard"></div>
+</div>
+<div id="teachToast" hidden></div>
+
+<script>
+/* ============================================================================
+   STORE MODULE — FREE TO PLAY + $6.99 Full Game unlock (deeper content
+   only) + direct-buy upgrade shelf +
+   pending-purchase fallback. Injected before the game's own script so all
+   crediting lands in localStorage BEFORE the game loads its save.
+   Crediting rules (never double-credit):
+     - A purchase is credited when proven by the Stripe return URL param
+       (?pack= / ?item= / ?unlock=1) together with its pending record, OR by
+       the paid-return marker the /thankyou/ page writes after a real payment,
+       OR (first sighting only) by a bare return param.
+     - A pending record with NO return param and NO marker was an abandoned
+       checkout — it is discarded UNcredited. Nothing paid is ever lost, and
+       nothing unpaid is ever credited.
+   ============================================================================ */
+(function(){
+  var CFG = {
+    name: 'Starlight Leap',
+    saveKey: 'starlightleap-save-v1',
+    altKeys: [],
+    perks: ['Worlds 2 and 3 — Crystal Cavern and Starlight Summit: 8 more hand-built levels (all 12 in total)', 'The gate guardians in levels 8 and 12, plus their Star Shards and par medals', 'Unlimited play, forever — your Star Coins bank never resets', 'Yours forever on this device — one payment, no subscription'],
+    defaultSave: function(){ return { best:0, meta:{ bank:0, lifetime:0, gold:0, goldFromConvert:0, owned:{} }, game:null }; },
+    items: [
+    { id:'boots', name:'Spring Boots', price:'2.99', desc:'+10% jump height on every jump, forever — reach ledges that used to be just out of reach.', effects:[{ owned:'boots' }] },
+    { id:'magnet', name:'Magnet Charm', price:'1.99', desc:'Coins drift toward Nova from a full tile away. Grab the ones you used to just miss.', effects:[{ owned:'magnet' }] },
+    { id:'heart', name:'Extra Heart Start', price:'3.99', desc:'Begin every game with 4 lives instead of 3.', effects:[{ owned:'heart' }] },
+    { id:'ember2', name:'Ember ×2', price:'4.99', desc:'Ember Toss throws two bouncing embers at once instead of one.', effects:[{ owned:'ember2' }] },
+    { id:'feather', name:'Feather Fall', price:'2.99', desc:'Hold JUMP while falling to glide — cross the widest pits with style.', effects:[{ owned:'feather' }] },
+    { id:'golden', name:'Golden Touch', price:'4.99', desc:'+25% Star Coins on everything you earn by playing, forever.', effects:[{ owned:'golden' }] }
+    ]
+  };
+  var STORE_LINKS = {
+    /* UNLOCK_LINK: the $6.99 full-game unlock — Stripe link whose redirect returns ?unlock=1 */
+    unlock: 'https://buy.stripe.com/eVqcN7900gMRdNwdM1dnW10', /* UNLOCK_LINK */
+    /* ITEM LINKS: one Stripe link per item id — each redirect returns ?item=<id> */
+    items: { boots: 'https://buy.stripe.com/00w9AV3FG68dbFobDTdnW2y', magnet: 'https://buy.stripe.com/4gMbJ3b887chbFo23jdnW2z', heart: 'https://buy.stripe.com/6oUfZjekk7ch8tcfU9dnW2A', ember2: 'https://buy.stripe.com/8x2cN74JKbsx6l49vLdnW2B', feather: 'https://buy.stripe.com/6oU14p1xy1RX8tcdM1dnW2C', golden: 'https://buy.stripe.com/14A14p90068dbFo9vLdnW2D' },
+    /* PACK LINKS: one Stripe link per pack amount — each redirect returns ?pack=<amount> */
+    packs: { 150: 'https://buy.stripe.com/cNi9AV0tu8gl4cWeQ5dnW1Y', 900: 'https://buy.stripe.com/7sY3cxb88bsxaBkbDTdnW1Z', 2000: 'https://buy.stripe.com/aFa7sNgss8glcJs4brdnW20', 4600: 'https://buy.stripe.com/00waEZgss8gl7p823jdnW21' }
+  };
+  var LS = null;
+  try { LS = window.localStorage; } catch(e){}
+  if (!LS) return;
+  function get(k){ try { return LS.getItem(k); } catch(e){ return null; } }
+  function set(k, v){ try { LS.setItem(k, v); } catch(e){} }
+  function del(k){ try { LS.removeItem(k); } catch(e){} }
+  function parseObj(s, fb){ try { var v = JSON.parse(s); return (v && typeof v === 'object') ? v : fb; } catch(e){ return fb; } }
+
+  var SAVE_KEY = CFG.saveKey;
+  var UNLOCK_KEY = SAVE_KEY + ':unlock-v1';
+  var PENDING_KEY = SAVE_KEY + ':pending-v1';
+  var slug = '';
+  try { slug = (location.pathname.split('/')[1] || ''); } catch(e){}
+  var MARKER_KEY = 'store-paid:' + slug;
+  var PACK_AMOUNTS = [150, 900, 2000, 4600];
+  var PACK_BY_PRICE = { '0.99':150, '4.99':900, '9.99':2000, '19.99':4600 };
+  var itemById = {};
+  CFG.items.forEach(function(it){ itemById[it.id] = it; });
+
+  /* ---------- unlock record / grandfathering ---------- */
+  var unlockRec = parseObj(get(UNLOCK_KEY), null);
+  if (!unlockRec){
+    var hasSave = !!get(SAVE_KEY);
+    if (!hasSave && CFG.altKeys) for (var i = 0; i < CFG.altKeys.length; i++){ if (get(CFG.altKeys[i])){ hasSave = true; break; } }
+    unlockRec = hasSave ? { state:'unlocked', via:'grandfather', receipts:{} }
+                        : { state:'locked', receipts:{} };
+    set(UNLOCK_KEY, JSON.stringify(unlockRec));
+  }
+  if (!unlockRec.receipts) unlockRec.receipts = {};
+  var unlocked = unlockRec.state === 'unlocked';
+
+  /* ---------- credit sources: URL params (P), thank-you marker (M), pending (D) ---------- */
+  var params = null;
+  try { params = new URLSearchParams(location.search); } catch(e){}
+  var P = {};
+  if (params){ ['pack','item','unlock'].forEach(function(k){ var v = params.get(k); if (v) P[k] = v; }); }
+  var ownerParam = params ? params.get('owner') : null;   /* OWNER TEST UNLOCK: test-link param */
+  var M = parseObj(get(MARKER_KEY), {});
+  var D = parseObj(get(PENDING_KEY), {});
+  var hadMarker = !!get(MARKER_KEY);
+
+  var saveObj = null, dirty = false;
+  function loadSaveObj(){
+    if (saveObj) return saveObj;
+    saveObj = parseObj(get(SAVE_KEY), null);
+    if (!saveObj) saveObj = CFG.defaultSave ? CFG.defaultSave() : {};
+    if (!saveObj.meta || typeof saveObj.meta !== 'object') saveObj.meta = {};
+    if (!saveObj.meta.owned || typeof saveObj.meta.owned !== 'object') saveObj.meta.owned = {};
+    return saveObj;
+  }
+  function creditPack(amt){ var s = loadSaveObj(); s.meta.bank = (s.meta.bank|0) + amt; dirty = true; }
+  function creditItem(id){
+    var it = itemById[id]; if (!it) return;
+    var s = loadSaveObj();
+    it.effects.forEach(function(ef){
+      if (ef.owned){
+        if (ef.rank){ var cur = s.meta.owned[ef.owned]; s.meta.owned[ef.owned] = ((cur === true) ? 1 : (cur|0)) + 1; }
+        else s.meta.owned[ef.owned] = true;
+      } else if (ef.meta){ s.meta[ef.meta] = (s.meta[ef.meta]|0) + (ef.add|0); }
+    });
+    dirty = true;
+  }
+  function creditUnlock(){ unlocked = true; unlockRec.state = 'unlocked'; unlockRec.via = 'purchase'; }
+
+  var creditedNotes = [];
+  function resolve(kind, id, applyFn){
+    var k = kind + ':' + id;
+    var inP = (kind === 'pack' && P.pack === String(id)) || (kind === 'item' && P.item === id) || (kind === 'unlock' && P.unlock === '1');
+    var inM = (kind === 'pack' && M.pack === String(id)) || (kind === 'item' && M.item === id) || (kind === 'unlock' && M.unlock === '1');
+    var inD = !!D[k];
+    var credit = false;
+    if (inM) credit = true;                       /* thank-you marker = proof of payment */
+    else if (inP && inD) credit = true;           /* Stripe return for a purchase started here */
+    else if (inP && !unlockRec.receipts[k]) credit = true;  /* first-sighting bare return */
+    if (credit){ applyFn(); unlockRec.receipts[k] = 1; creditedNotes.push(k); }
+    if (inD) delete D[k];                          /* pending resolved either way — never twice */
+  }
+
+  /* packs */
+  var packIds = {};
+  if (P.pack && PACK_AMOUNTS.indexOf(parseInt(P.pack, 10)) >= 0) packIds[P.pack] = 1;
+  if (M.pack && PACK_AMOUNTS.indexOf(parseInt(M.pack, 10)) >= 0) packIds[M.pack] = 1;
+  Object.keys(D).forEach(function(k){ if (k.indexOf('pack:') === 0) packIds[k.slice(5)] = 1; });
+  Object.keys(packIds).forEach(function(amt){ resolve('pack', amt, function(){ creditPack(parseInt(amt, 10)); }); });
+  /* items */
+  var itemIds = {};
+  if (P.item && itemById[P.item]) itemIds[P.item] = 1;
+  if (M.item && itemById[M.item]) itemIds[M.item] = 1;
+  Object.keys(D).forEach(function(k){ if (k.indexOf('item:') === 0 && itemById[k.slice(5)]) itemIds[k.slice(5)] = 1; });
+  Object.keys(itemIds).forEach(function(id){ resolve('item', id, function(){ creditItem(id); }); });
+  /* unlock */
+  if (P.unlock === '1' || M.unlock === '1' || D['unlock:1']) resolve('unlock', '1', creditUnlock);
+
+  /* OWNER TEST UNLOCK — ?owner=<test code> sets the same permanent unlocked
+     flag a completed purchase sets (state:'unlocked' in the same unlock
+     record), tagged via:'owner-test' so the record stays honest. Grants the
+     game unlock ONLY — no packs, items, points or Gold are credited. */
+  var ownerUnlockedNow = false;
+  if (ownerParam === 'goldbean' && !unlocked){
+    creditUnlock(); unlockRec.via = 'owner-test'; ownerUnlockedNow = true;
+  }
+
+  if (dirty) set(SAVE_KEY, JSON.stringify(saveObj));
+  del(PENDING_KEY);                                  /* every pending record was resolved above */
+  if (hadMarker) del(MARKER_KEY);
+  set(UNLOCK_KEY, JSON.stringify(unlockRec));
+
+  /* FREE-TO-PLAY MODEL: the game boots and plays its core loop for
+     everyone. `unlocked` now means the $6.99 Full Game (deeper content)
+     is owned; the game script reads window.SG_FULL_GAME and gates only
+     that deeper content. Existing owners and grandfathered saves keep
+     everything — nobody loses content. */
+  window.SG_FULL_GAME = unlocked;
+
+  /* strip the crediting params so the game's own handlers cannot double-credit;
+     unrelated params (challenge links etc.) are preserved. */
+  if (params && (P.pack || P.item || P.unlock || ownerParam)){
+    try {
+      var kept = [];
+      params.forEach(function(v, k){ if (k !== 'pack' && k !== 'item' && k !== 'unlock' && k !== 'owner') kept.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); });
+      history.replaceState(null, '', location.pathname + (kept.length ? '?' + kept.join('&') : '') + location.hash);
+    } catch(e){}
+  }
+
+  function writePending(kind, id){
+    var d = parseObj(get(PENDING_KEY), {});
+    d[kind + ':' + id] = { ts: Date.now() };
+    set(PENDING_KEY, JSON.stringify(d));
+  }
+  /* the game's own pack buttons: record a pending pack before it navigates to Stripe */
+  if (CFG.items.length){
+    document.addEventListener('click', function(ev){
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      var btn = t.closest('[data-boost-pack]') || t.closest('#boostItems button, #shopPacks button');
+      if (!btn) return;
+      var m = /\$(\d+\.\d{2})/.exec(btn.textContent || '');
+      if (m && PACK_BY_PRICE[m[1]]) writePending('pack', String(PACK_BY_PRICE[m[1]]));
+    }, true);
+  }
+
+  /* ---------- DOM: unlock gate + store shelf ---------- */
+  function ready(fn){ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  ready(function(){
+    var css = document.createElement('style');
+    css.textContent =
+      '.sg-lock{position:fixed;inset:0;z-index:99999;background:rgba(8,10,20,.93);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}' +
+      '.sg-card{background:#171a2e;color:#f2ead8;border:1px solid #3a3f63;border-radius:18px;max-width:440px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}' +
+      '.sg-card h2{margin:.2em 0 .1em;font-size:1.7rem}.sg-card h3{margin:.4em 0;font-size:1.25rem}' +
+      '.sg-price{font-size:2rem;font-weight:800;color:#ffd166;margin:.15em 0}' +
+      '.sg-card ul{text-align:left;margin:14px auto;max-width:340px;line-height:1.65;padding-left:20px}' +
+      '.sg-btn{display:inline-block;background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:14px 30px;font-size:1.08rem;cursor:pointer;min-height:48px}' +
+      '.sg-btn[disabled]{opacity:.55;cursor:default}' +
+      '.sg-note{font-size:.88rem;opacity:.85;margin-top:12px;line-height:1.5}' +
+      '.sg-storebtn{position:fixed;right:12px;bottom:12px;z-index:9000;background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:12px 18px;font-size:1rem;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35)}' +
+      '.sg-panel{position:fixed;inset:0;z-index:9500;background:rgba(8,10,20,.88);display:flex;align-items:flex-start;justify-content:center;padding:22px 14px;overflow:auto}' +
+      '.sg-sheet{background:#171a2e;color:#f2ead8;border:1px solid #3a3f63;border-radius:18px;max-width:520px;width:100%;padding:22px 20px;font-family:inherit}' +
+      '.sg-item{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid #2c3050;padding:12px 0}' +
+      '.sg-item .nm{font-weight:700}.sg-item .ds{font-size:.88rem;opacity:.85;line-height:1.45}' +
+      '.sg-buy{background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:10px 16px;cursor:pointer;white-space:nowrap;min-height:44px}' +
+      '.sg-owned{background:#2c3050;color:#9fe8b1;font-weight:700;border:none;border-radius:999px;padding:10px 16px;white-space:nowrap}' +
+      '.sg-close{background:#2c3050;color:#f2ead8;border:none;border-radius:999px;padding:10px 20px;cursor:pointer;font-weight:700}' +
+      '.sg-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9600;background:#1e3a24;color:#c9f5d2;border:1px solid #3f7a4d;border-radius:12px;padding:12px 18px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.4);max-width:92vw;text-align:center}';
+    document.head.appendChild(css);
+
+    /* OWNER TEST UNLOCK toast — direct for the test link, via a one-shot
+       session flag after the gate-code reload. */
+    var ownerToastMsg = ownerUnlockedNow;
+    try { if (window.sessionStorage && sessionStorage.getItem('sg-owner-toast')){ ownerToastMsg = true; sessionStorage.removeItem('sg-owner-toast'); } } catch(e){}
+    if (ownerToastMsg){
+      var otoast = document.createElement('div');
+      otoast.className = 'sg-toast';
+      otoast.textContent = '🔑 Owner test unlock — testing mode, no charge';
+      document.body.appendChild(otoast);
+      setTimeout(function(){ if (otoast.parentNode) otoast.parentNode.removeChild(otoast); }, 6000);
+    }
+
+    if (creditedNotes.length){
+      var toast = document.createElement('div');
+      toast.className = 'sg-toast';
+      toast.textContent = '✅ Thank you! Your purchase was credited and saved.';
+      document.body.appendChild(toast);
+      setTimeout(function(){ if (toast.parentNode) toast.parentNode.removeChild(toast); }, 6000);
+    }
+
+
+    if (!CFG.items.length) return;
+    var sbtn = document.createElement('button');
+    sbtn.type = 'button'; sbtn.className = 'sg-storebtn'; sbtn.textContent = '🛒 Store';
+    document.body.appendChild(sbtn);
+    var panel = null;
+    function ownedCount(id){ var s = parseObj(get(SAVE_KEY), null); if (!s || !s.meta || !s.meta.owned) return 0; var v = s.meta.owned[id]; return v === true ? 1 : (v|0); }
+    function metaCount(f){ var s = parseObj(get(SAVE_KEY), null); if (!s || !s.meta) return 0; return s.meta[f]|0; }
+
+    /* FREE-TO-PLAY: the Full Game card lives at the top of the store panel.
+       The game itself is free; this unlocks only the deeper content named
+       in CFG.perks. The Stripe link is the original unlock link, unchanged. */
+    function sgFullCard(){
+      if (unlocked) return '<p style="margin:.2em 0 6px;font-size:.95rem"><b>🔓 Full Game — Owned ✓</b> Everything in ' + CFG.name + ' is open to you. Thank you!</p>';
+      var perks = CFG.perks.map(function(p){ return '<li>' + p + '</li>'; }).join('');
+      return '<div style="border:1px solid #ffd166;border-radius:14px;padding:14px;margin:10px 0;text-align:center">' +
+        '<div style="font-size:1.6rem">🔓</div>' +
+        '<div style="font-weight:800;font-size:1.15rem">' + CFG.name + ' — Full Game</div>' +
+        '<div class="sg-price">$6.99</div>' +
+        '<p style="margin:0">' + CFG.name + ' is <b>free to play</b>. The Full Game adds the deeper content:</p>' +
+        '<ul style="text-align:left;margin:12px auto;max-width:370px;line-height:1.6;padding-left:20px">' + perks + '</ul>' +
+        '<button type="button" class="sg-btn" id="sgUnlockBtn">Unlock the Full Game — $6.99</button>' +
+        '<p class="sg-note" id="sgUnlockNote">One payment, yours forever — no subscription, no ads, no timers. Your unlock saves on this device the moment you come back from checkout — even if you close the tab, it is never lost.</p>' +
+        '</div>';
+    }
+    function renderPanel(){
+      var sheet = panel.querySelector('.sg-sheet');
+      var html = '<h3 style="margin:.1em 0 .3em">🛒 ' + CFG.name + ' Store — upgrades, right now</h3>' +
+        '<p style="margin:.2em 0 6px;font-size:.92rem;opacity:.9">Buy the actual upgrades with real money — no pack-opening, no waiting. <b>Everything here can also be earned by playing</b>; buying is only a shortcut, never a requirement. Consumables are repeatable — buy as many times as you want. Purchases save automatically and are never lost.</p>';
+      html += sgFullCard();
+      CFG.items.forEach(function(it){
+        var owned = false, label = '';
+        if (it.rankOf){ var n = ownedCount(it.rankOf); label = n ? ('Rank ' + n + ' owned') : ''; }
+        else if (it.effects.length === 1 && it.effects[0].owned && !it.effects[0].rank){ owned = ownedCount(it.effects[0].owned) > 0; }
+        else if (it.effects.length === 1 && it.effects[0].meta){ label = 'You have ' + metaCount(it.effects[0].meta); }
+        html += '<div class="sg-item"><div><div class="nm">' + it.name + (it.tag ? ' <span style="color:#ffd166">· ' + it.tag + '</span>' : '') + '</div>' +
+          '<div class="ds">' + it.desc + (it.repeatable ? ' <i>Repeatable — buy as many times as you want.</i>' : '') + (label ? '<br><b>' + label + '</b>' : '') + '</div></div>' +
+          (owned ? '<button type="button" class="sg-owned" disabled>Owned ✓</button>'
+                 : '<button type="button" class="sg-buy" data-sg-item="' + it.id + '">Buy — $' + it.price + '</button>') + '</div>';
+      });
+      if (!unlocked){
+        html += '<p class="sg-note" style="margin-top:14px"><a href="#" id="sgOwnerLink" style="color:inherit;font-size:.82rem;opacity:.65">Owner test code</a></p>' +
+        '<div id="sgOwnerBox" hidden style="margin-top:6px">' +
+          '<input type="text" id="sgOwnerCode" placeholder="Test code" autocomplete="off" style="padding:10px 12px;border-radius:10px;border:1px solid #3a3f63;background:#10132a;color:#f2ead8;font-size:.95rem;max-width:190px"> ' +
+          '<button type="button" class="sg-close" id="sgOwnerBtn">Unlock testing</button>' +
+          '<p class="sg-note" id="sgOwnerMsg"></p>' +
+        '</div>';
+      }
+      html += '<p class="sg-note" id="sgStoreNote"></p><button type="button" class="sg-close" id="sgStoreClose">Close</button>';
+      sheet.innerHTML = html;
+      var sgUb = sheet.querySelector('#sgUnlockBtn');
+      if (sgUb) sgUb.addEventListener('click', function(){
+        if (STORE_LINKS.unlock){ writePending('unlock', '1'); window.location.href = STORE_LINKS.unlock; }
+        else { var nn = sheet.querySelector('#sgUnlockNote'); if (nn) nn.textContent = 'Checkout could not open just now — please tap again in a moment.'; }
+      });
+      var sgOl = sheet.querySelector('#sgOwnerLink');
+      if (sgOl) sgOl.addEventListener('click', function(ev){
+        ev.preventDefault();
+        var box = sheet.querySelector('#sgOwnerBox');
+        box.hidden = !box.hidden;
+        if (!box.hidden){ var inp = sheet.querySelector('#sgOwnerCode'); if (inp) inp.focus(); }
+      });
+      var sgOb = sheet.querySelector('#sgOwnerBtn');
+      if (sgOb) sgOb.addEventListener('click', function(){
+        var v = (sheet.querySelector('#sgOwnerCode').value || '').trim();
+        if (v === 'goldbean'){
+          creditUnlock(); unlockRec.via = 'owner-test';
+          set(UNLOCK_KEY, JSON.stringify(unlockRec));
+          try { sessionStorage.setItem('sg-owner-toast', '1'); } catch(e){}
+          location.reload();
+        } else {
+          sheet.querySelector('#sgOwnerMsg').textContent = "That code doesn't unlock testing";
+        }
+      });
+
+      sheet.querySelector('#sgStoreClose').addEventListener('click', function(){ panel.hidden = true; });
+      var buys = sheet.querySelectorAll('[data-sg-item]');
+      for (var i = 0; i < buys.length; i++) buys[i].addEventListener('click', function(){
+        var id = this.getAttribute('data-sg-item');
+        var link = STORE_LINKS.items[id];
+        if (link){ writePending('item', id); window.location.href = link; }
+        else sheet.querySelector('#sgStoreNote').textContent = 'That item opens when payments go live — and it can be earned by playing in the meantime.';
+      });
+    }
+    function openStore(){
+      if (!panel){
+        panel = document.createElement('div');
+        panel.className = 'sg-panel';
+        panel.innerHTML = '<div class="sg-sheet"></div>';
+        document.body.appendChild(panel);
+      }
+      panel.hidden = false;
+      renderPanel();
+    }
+    sbtn.addEventListener('click', openStore);
+    window.SG_OPEN_STORE = openStore;
+  });
+})();
+</script>
+
+<script>
+'use strict';
+/* ============================================================================
+   STARLIGHT LEAP — an original code-drawn side-scrolling platformer.
+   Hero: Nova the Star Hopper. Critters: Pebble Pup (walker), Shellback Snail
+   (shelled crawler), Moon Hopper (bouncer). Power-ups: Sun Berry, Ember
+   Flower, Moon Sparkle. All art is drawn on canvas; no assets, no audio.
+   ============================================================================ */
+var SAVE_KEY = 'starlightleap-save-v1';
+var TILE = 40, VIEW_W = 960, VIEW_H = 480, ROWS = 12;
+
+/* ---------- save: same shape the store module uses; preserve unknown fields ---------- */
+function loadSave(){
+  var s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch(e){}
+  if (!s || typeof s !== 'object') s = { best:0, meta:{ bank:0, lifetime:0, owned:{} }, game:null };
+  if (!s.meta || typeof s.meta !== 'object') s.meta = { bank:0, lifetime:0, owned:{} };
+  if (typeof s.meta.bank !== 'number') s.meta.bank = 0;
+  if (typeof s.meta.lifetime !== 'number') s.meta.lifetime = 0;
+  if (typeof s.meta.gold !== 'number') s.meta.gold = 0;
+  if (typeof s.meta.goldFromConvert !== 'number') s.meta.goldFromConvert = 0;
+  if (!s.progress || typeof s.progress !== 'object') s.progress = {};
+  if (!s.progress.shards || typeof s.progress.shards !== 'object') s.progress.shards = {};
+  if (!s.progress.medals || typeof s.progress.medals !== 'object') s.progress.medals = {};
+  if (!s.progress.cleared || typeof s.progress.cleared !== 'object') s.progress.cleared = {};
+  if (!s.settings || typeof s.settings !== 'object') s.settings = {};
+  if (typeof s.settings.mute !== 'boolean') s.settings.mute = false;
+  if (typeof s.settings.vol !== 'number') s.settings.vol = 0.8;
+  if (typeof s.settings.amb !== 'boolean') s.settings.amb = true;
+  if (!s.taught || typeof s.taught !== 'object') s.taught = {};
+  if (!s.meta.owned || typeof s.meta.owned !== 'object') s.meta.owned = {};
+  if (typeof s.best !== 'number') s.best = 0;
+  if (typeof s.unlocked !== 'number') s.unlocked = 1;
+  return s;
+}
+var save = loadSave();
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+function owned(id){ return !!save.meta.owned[id]; }
+
+/* FREE-TO-PLAY SPLIT: free = World 1 (Meadow, levels 1–4). Full Game
+   (window.SG_FULL_GAME, set by the store module) = Worlds 2–3, levels
+   5–12. Star Coins, Gold, the shop and upgrades are unchanged. */
+var SG_FULL = (typeof window !== 'undefined' && window.SG_FULL_GAME === true);
+var FREE_LEVEL_COUNT = 4;
+
+/* ---------- Leap Level: from lifetime earned only (bought coins never count) ---------- */
+var LEVEL_STEPS = [0, 50, 150, 300, 500, 800, 1200, 1700, 2300, 3000, 4000, 5500, 7500, 10000];
+function levelInfo(lifetime){
+  var lvl = 1;
+  for (var i = 0; i < LEVEL_STEPS.length; i++) if (lifetime >= LEVEL_STEPS[i]) lvl = i + 1;
+  var cur = LEVEL_STEPS[lvl - 1] || 0;
+  var next = (lvl - 1 < LEVEL_STEPS.length - 1) ? LEVEL_STEPS[lvl] : null;
+  return { level: lvl, cur: cur, next: next, frac: next ? (lifetime - cur) / (next - cur) : 1 };
+}
+
+/* ---------- Gold economy (house pattern) ---------- */
+var GOLD_PER_100 = 1, GOLD_COIN_ALT = 150; /* 150 Star Coins per Gold on the coin route */
+function goldForConversion(amount, bonusOwned){
+  amount = Math.floor(amount / 100) * 100;
+  if (amount < 100) return 0;
+  var g = Math.floor(amount / 100) * GOLD_PER_100;
+  if (bonusOwned && amount >= 1000) g += Math.floor(amount / 1000); /* +10%: +1 Gold per full 1,000 */
+  return g;
+}
+function totalShards(){
+  var n = 0; if (!save.progress) return 0;
+  for (var k in save.progress.shards) n += shardCountOf(save.progress.shards[k]);
+  return n;
+}
+function shardCountOf(mask){ mask = mask|0; var n = 0; for (var i = 0; i < 3; i++) if (mask & (1 << i)) n++; return n; }
+function hasAllShards(){ return totalShards() >= 36; }
+function worldShardsComplete(w){
+  for (var i = w * 4; i < w * 4 + 4; i++) if (((save.progress.shards[i]|0)) !== 7) return false;
+  return true;
+}
+function convertGold(amount){
+  amount = Math.floor(amount / 100) * 100;
+  if (amount < 100 || save.meta.bank < amount) return 0;
+  var gain = goldForConversion(amount, hasAllShards());
+  save.meta.bank -= amount;
+  save.meta.gold += gain;
+  save.meta.goldFromConvert += gain;
+  persist();
+  return gain;
+}
+function recordShard(levelIdx, shardIdx){
+  var cur = save.progress.shards[levelIdx]|0;
+  var next = cur | (1 << shardIdx);
+  if (next !== cur){ save.progress.shards[levelIdx] = next; persist(); }
+  return save.progress.shards[levelIdx];
+}
+function completionPct(){
+  var pts = 0;
+  for (var i = 0; i < LEVELS.length; i++){
+    if (save.progress.cleared[i]) pts += 1;
+    pts += shardCountOf(save.progress.shards[i]|0);
+    if (save.progress.medals[i]) pts += 1;
+  }
+  return Math.round(pts / (LEVELS.length * 5) * 100);
+}
+
+/* ---------- WebAudio synth SFX (no audio files) ---------- */
+var SFX = (function(){
+  var ac = null, master = null, ambNodes = null, noiseBuf = null;
+  function init(){
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = save.settings.mute ? 0 : (save.settings.vol || 0.8);
+      master.connect(ac.destination);
+      var len = ac.sampleRate * 2;
+      noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+      var nd = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
+    } catch(e){ ac = null; }
+  }
+  function env(g, t, a, peak, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function tone(type, f0, f1, dur, vol, delay){
+    if (!ac || save.settings.mute) return;
+    var pv = 1 + (Math.random() * 0.10 - 0.05);   /* ±5% pitch variation on every sound */
+    f0 *= pv; if (f1) f1 *= pv;
+    var t = ac.currentTime + (delay || 0);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    env(g, t, 0.012, vol || 0.2, dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.1);
+  }
+  function noiseBurst(dur, vol, freq, delay){
+    if (!ac || save.settings.mute || !noiseBuf) return;
+    var t = ac.currentTime + (delay || 0);
+    var src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    var f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 900;
+    var g = ac.createGain();
+    env(g, t, 0.008, vol || 0.2, dur);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.15);
+  }
+  return {
+    init: init,
+    applySettings: function(){ if (master) master.gain.value = save.settings.mute ? 0 : (save.settings.vol || 0.8); if (save.settings.mute) this.stopAmb(); },
+    jump: function(){ tone('sine', 300, 720, 0.16, 0.18); tone('triangle', 600, 1180, 0.10, 0.05); },
+    bounce: function(){ tone('sine', 430, 990, 0.15, 0.16); tone('sine', 860, 1560, 0.12, 0.06, 0.03); },
+    land: function(s){ s = (s === undefined ? 0.5 : s); tone('sine', 175 - 65 * s, 65, 0.07 + 0.06 * s, 0.06 + 0.13 * s); noiseBurst(0.05 + 0.05 * s, 0.05 + 0.09 * s, 420 + 320 * s); },
+    toss: function(){ tone('square', 720, 240, 0.12, 0.12); noiseBurst(0.09, 0.05, 2400); },
+    coin: function(){ tone('square', 1320, 1320, 0.07, 0.07); tone('square', 1760, 1760, 0.12, 0.07, 0.06); },
+    coinChain: function(n){ var m = Math.pow(1.0594631, Math.min(Math.max(n - 1, 0), 12)); tone('square', 1320 * m, 1320 * m, 0.07, 0.07); tone('square', 1760 * m, 1760 * m, 0.12, 0.07, 0.06); },
+    chainPitch: function(n){ var m = Math.pow(1.0594631, Math.min(Math.max(n - 1, 0), 8)); tone('sine', 340 * m, 80 * m, 0.16, 0.3); tone('square', 660 * m, 660 * m, 0.09, 0.06, 0.02); },
+    stomp: function(){ tone('sine', 320, 70, 0.14, 0.3); noiseBurst(0.08, 0.12, 700); },
+    thump: function(){ tone('sine', 150, 45, 0.22, 0.34); noiseBurst(0.12, 0.10, 300); },
+    whoosh: function(){ noiseBurst(0.16, 0.10, 2600); tone('sine', 900, 1500, 0.10, 0.03); },
+    spring: function(){ tone('sine', 220, 980, 0.22, 0.22); },
+    shard: function(){ [1568, 2093, 2637, 3136].forEach(function(f, i){ tone('sine', f, f, 0.22, 0.12, i * 0.07); }); },
+    power: function(){ [523, 659, 784, 1047].forEach(function(f, i){ tone('triangle', f, f, 0.16, 0.16, i * 0.08); }); },
+    hurt: function(){ tone('sawtooth', 300, 90, 0.25, 0.16); },
+    die: function(){ tone('sawtooth', 420, 55, 0.5, 0.18); tone('sine', 210, 40, 0.55, 0.14, 0.03); noiseBurst(0.3, 0.08, 500); },
+    respawn: function(){ tone('sine', 520, 780, 0.14, 0.10); tone('sine', 780, 1170, 0.18, 0.09, 0.07); },
+    fanfare: function(){ [523, 659, 784, 1047, 1319].forEach(function(f, i){ tone('triangle', f, f, 0.3, 0.18, i * 0.11); }); },
+    worldFanfare: function(){ [392, 523, 659, 784, 1047, 1319, 1568].forEach(function(f, i){ tone('triangle', f, f, 0.34, 0.17, i * 0.1); }); tone('sine', 1568, 1568, 0.6, 0.08, 0.75); },
+    ui: function(){ tone('square', 660, 880, 0.06, 0.045); },
+    roar: function(){ tone('square', 82, 55, 0.55, 0.3); tone('sawtooth', 110, 60, 0.5, 0.2, 0.05); noiseBurst(0.4, 0.1, 400); },
+    kick: function(){ tone('sine', 500, 180, 0.1, 0.2); },
+    /* Adaptive ambient bed per world: quiet detuned pad + gentle wind (looped
+       noise through a slowly wandering lowpass) + sparse soft pentatonic
+       chimes. Very low gain, fades in/out, fully mutable via settings. */
+    startAmb: function(worldIdx){
+      if (!ac || save.settings.mute || !save.settings.amb) return;
+      this.stopAmb();
+      try {
+        var w = Math.min(2, Math.max(0, Math.floor((worldIdx || 0) / 4)));
+        var base = [196, 147, 262][w];
+        var g = ac.createGain(); g.gain.value = 0.0001;
+        g.gain.setTargetAtTime(0.016, ac.currentTime, 1.2);
+        var o1 = ac.createOscillator(), o2 = ac.createOscillator();
+        o1.type = 'sine'; o1.frequency.value = base;
+        o2.type = 'sine'; o2.frequency.value = base * 1.5;
+        o1.connect(g); o2.connect(g); g.connect(master);
+        o1.start(); o2.start();
+        var nodes = { o1:o1, o2:o2, g:g, wsrc:null, lfo:null, iv:null };
+        if (noiseBuf){
+          var wsrc = ac.createBufferSource(); wsrc.buffer = noiseBuf; wsrc.loop = true; wsrc.playbackRate.value = 0.5;
+          var wf = ac.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = [420, 260, 640][w]; wf.Q.value = 0.4;
+          var wg = ac.createGain(); wg.gain.value = [0.012, 0.008, 0.014][w];
+          var lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.07;
+          var lfoG = ac.createGain(); lfoG.gain.value = 130;
+          lfo.connect(lfoG); lfoG.connect(wf.frequency);
+          wsrc.connect(wf); wf.connect(wg); wg.connect(master);
+          wsrc.start(); lfo.start();
+          nodes.wsrc = wsrc; nodes.lfo = lfo;
+        }
+        var scale = [[523.25, 587.33, 659.25, 783.99, 880.0],
+                     [329.63, 392.0, 440.0, 523.25, 587.33],
+                     [659.25, 783.99, 880.0, 1046.5, 1174.66]][w];
+        nodes.iv = setInterval(function(){
+          if (!ambNodes) return;
+          if (Math.random() < 0.55){
+            var f = scale[Math.floor(Math.random() * scale.length)];
+            tone('sine', f, f, 1.8, 0.028);
+            if (Math.random() < 0.3) tone('sine', f * 2, f * 2, 1.2, 0.010, 0.02);
+          }
+        }, 2600);
+        ambNodes = nodes;
+      } catch(e){ ambNodes = null; }
+    },
+    stopAmb: function(){
+      if (!ambNodes) return;
+      var a = ambNodes; ambNodes = null;
+      if (a.iv) { try { clearInterval(a.iv); } catch(e){} }
+      try { a.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15); } catch(e){}
+      setTimeout(function(){ try { a.o1.stop(); a.o2.stop(); if (a.wsrc) a.wsrc.stop(); if (a.lfo) a.lfo.stop(); } catch(e){} }, 700);
+    }
+  };
+})();
+
+/* ---------- pure tally math (also exercised by the test harness) ---------- */
+function tallyBonus(parSec, elapsedSec){ return Math.max(0, Math.floor(parSec - elapsedSec)) * 50; }
+function starCoinsForLevel(parSec, elapsedSec, coinsCollected){
+  return 25 + coinsCollected + Math.max(0, Math.floor(parSec - elapsedSec));
+}
+function fmtTime(sec){
+  sec = Math.max(0, Math.floor(sec));
+  return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+}
+
+/* ---------- earn Star Coins (playing only — this is what raises Leap Level) ---------- */
+function earnStarCoins(n){
+  if (n <= 0) return 0;
+  if (owned('golden')) n = Math.round(n * 1.25);
+  save.meta.bank += n;
+  save.meta.lifetime += n;
+  persist();
+  return n;
+}
+
+/* ============================================================================
+   LEVELS — tile legend:
+   '#' ground  '=' ledge  'L' hollow log  'B' brick  '?' Glow Block (coin)
+   '!' Glow Block (power-up)  '*' Glow Block (Moon Sparkle)  'C' coin
+   '@' start  'F' goal banner  'w' Pebble Pup  's' Shellback Snail  'h' Moon Hopper
+   ============================================================================ */
+var LEVELS = [
+  { name:"Dawn Meadow", par:90, sky:["#79c4f2","#d8f3ff"], ground:[[0,83]], dirt:"#7a4a21", platforms:[],
+    rows:[
+      '....................................................................................',
+      '....................................................................................',
+      '....................................................................................',
+      '....................................................................................',
+      '........................CCCC........................................................',
+      '........................====........................................................',
+      '.................................B?B!B..............CCCC..........?.................',
+      '....................................................====.......L....................',
+      '.............L......CCC.......................CCC..............L....................',
+      '..@..........L..........................s.......w.........w....L......w.........F...',
+      '####################################################################################',
+      '####################################################################################'
+    ] },
+  { name:"Bramble Hollow", par:110, sky:["#3b2d5c","#9a6bb5"], ground:[[0,15],[20,38],[43,60],[65,95]], dirt:"#5d3a1e", platforms:[],
+    rows:[
+      '................................................................................................',
+      '................................................................................................',
+      '................................................................................................',
+      '....................................................................*...........................',
+      '..................................................................CCCCC.........................',
+      '..................................................................=====.........................',
+      '........................B?B.................CCCCC...!B?.............................B?B.........',
+      '........====................L...............=====...............................................',
+      '................CCCC........L..........CCCC..................CCCC.............L.................',
+      '..@.........w...............L.s...................h.......w.............s.....L.........w...F...',
+      '################....###################....##################....###############################',
+      '################....###################....##################....###############################'
+    ] },
+  { name:"Ember Meadow", par:130, sky:["#2b1a2e","#e0653a"], ground:[[0,14],[20,34],[40,58],[66,84],[90,109]], dirt:"#4a2f1d", platforms:[{"tx":60,"ty":8,"w":3,"axis":"x","range":3,"speed":1.1},{"tx":86,"ty":6,"w":3,"axis":"y","range":3,"speed":0.9}],
+    rows:[
+      '..............................................................................................................',
+      '..............................................................................................................',
+      '..............................................................................................................',
+      '..............................................................................................................',
+      '......................CCCCC...................................................................................',
+      '......................=====...................................................................................',
+      '........................!B?...............CCB?B.............CCCCC.....*B........................==?==.........',
+      '..........................................=====...L...........................................................',
+      '...............CCCCC...............CCCCC..........L.....................................................L.....',
+      '..@.......w.................s..................w..L....h..................s....w...............h......w.L..F..',
+      '###############.....###############.....###################.......###################.....####################',
+      '###############.....###############.....###################.......###################.....####################'
+    ] },
+  { name:"Meadow Gate", par:150, sky:["#0b1030","#26336e"], ground:[[0,12],[18,32],[38,52],[58,72],[79,95],[101,119]], dirt:"#2a2140", platforms:[{"tx":73,"ty":8,"w":3,"axis":"x","range":3,"speed":1.3},{"tx":97,"ty":5,"w":3,"axis":"y","range":3,"speed":1.1},{"tx":40,"ty":5,"w":3,"axis":"x","range":4,"speed":1.5}],
+    rows:[
+      '........................................................................................................................',
+      '........................................................................................................................',
+      '........................................................................................................................',
+      '........................................................................................................................',
+      '.......................................C.C.C.C....................................CCCCCC................................',
+      '..................................................................................======................................',
+      '......................?B!....................B*B..............?.....................!B..................==?==...........',
+      '....................=====.....L.............................=====...............................................L.......',
+      '.............CCCCC............L..CCCCC...............CCCCC..........L...........................................L.......',
+      '..@.....w.................s...L.............h.....w...............s.L.h.............w.....s...................h.L..wF...',
+      '#############.....###############.....###############.....###############......#################.....###################',
+      '#############.....###############.....###############.....###############......#################.....###################'
+    ] }
+];
+
+/* ---------- SECRETS (Mario-researched, original versions — see
+   ~/workspace/research_notes/starlight-mario-secrets-2026-11-30.md) ----------
+   hidden: invisible blocks (not solid, never drawn) revealed by a head bump
+     from below — 'coin' pays a coin, 'sparkle' pops a Moon Sparkle, 'shard'
+     pops a bonus Star Shard (+10 Star Coins; NOT one of the 36 progress
+     shards). vine: a leaf Glow Block; bump it and a climbable vine grows to
+     a bonus strip of ledges above the level (coin row + floating Sparkle),
+     with a walk-off drop back down. coinBricks: bricks that also hide a
+     coin. sign: a coin arc with a gap where the first hidden block hides —
+     the leaders' signposting trick. Secrets are NEVER required. */
+var SECRET_DEFS = [
+  { hidden:[[18,6,'coin'],[64,6,'sparkle']], vine:{ tx:44, ty:6, stripTy:2, x0:40, x1:47 }, coinBricks:[[33,6],[37,6]], sign:[[16,5],[17,4],[19,4],[20,5]] },
+  { hidden:[[30,6,'coin'],[80,6,'coin']], vine:{ tx:33, ty:6, stripTy:2, x0:29, x1:36 }, coinBricks:[[24,6],[53,6]], sign:[[28,5],[29,4],[31,4],[32,5]] },
+  { hidden:[[52,6,'coin'],[84,6,'coin']], vine:{ tx:18, ty:6, stripTy:2, x0:14, x1:21 }, coinBricks:[[25,6],[45,6]], sign:[[50,5],[51,4],[53,4],[54,5]] },
+  { hidden:[[66,6,'coin'],[110,6,'sparkle']], coinBricks:[[23,6],[45,6]], sign:[[64,5],[65,4],[67,4],[68,5]] },
+  { hidden:[[12,6,'coin'],[76,6,'coin']], vine:{ tx:44, ty:6, stripTy:2, x0:40, x1:47 }, coinBricks:[[31,6]], sign:[[10,5],[11,4],[13,4],[14,5]] },
+  { hidden:[[36,6,'sparkle'],[70,6,'coin']], coinBricks:[[26,6],[51,6]], sign:[[34,5],[35,4],[37,4],[38,5]] },
+  { hidden:[[16,6,'coin'],[84,6,'coin']], vine:{ tx:58, ty:6, stripTy:2, x0:54, x1:61 }, coinBricks:[], sign:[[14,5],[15,4],[17,4],[18,5]] },
+  { hidden:[[40,6,'coin'],[96,6,'coin']], coinBricks:[[32,6],[59,6]], sign:[[38,5],[39,4],[41,4],[42,5]] },
+  { hidden:[[16,6,'coin'],[76,6,'shard']], vine:{ tx:36, ty:6, stripTy:2, x0:32, x1:39 }, coinBricks:[], sign:[[74,5],[75,4],[77,4],[78,5]] },
+  { hidden:[[52,6,'coin'],[96,6,'coin']], coinBricks:[[28,6]], sign:[[50,5],[51,4],[53,4],[54,5]] },
+  { hidden:[[20,6,'sparkle'],[64,6,'coin']], vine:{ tx:88, ty:6, stripTy:2, x0:84, x1:91 }, coinBricks:[], sign:[[18,5],[19,4],[21,4],[22,5]] },
+  { hidden:[[58,6,'coin'],[104,6,'sparkle']], coinBricks:[[34,6]], sign:[[56,5],[57,4],[59,4],[60,5]] }
+];
+
+/* ---------- world assignment, shards, springs, guardians for levels 1-4 ---------- */
+var WORLD_NAMES = ['Meadow', 'Crystal Cavern', 'Starlight Summit'];
+LEVELS[0].world = 0; LEVELS[0].shards = [[25,4],[53,6],[12,7]]; LEVELS[0].springs = [];
+LEVELS[1].world = 0; LEVELS[1].shards = [[10,6],[46,4],[68,3]]; LEVELS[1].springs = [[15,9],[38,9],[60,9]];
+LEVELS[2].world = 0; LEVELS[2].shards = [[22,4],[61,6],[103,5]]; LEVELS[2].springs = [[16,9],[36,9]];
+LEVELS[3].world = 0; LEVELS[3].shards = [[40,3],[74,6],[98,3]]; LEVELS[3].springs = [[14,9],[54,9]]; LEVELS[3].guardian = true;
+
+/* ---------- generated levels 5-12 (ground segments keep every gap <= 3 tiles,
+   or spring-assisted; jump envelope: ~3.8 tiles up, ~6 tiles across at run speed) ---------- */
+function genLevel(o){
+  var W = o.w, grid = [];
+  for (var y = 0; y < ROWS; y++){ var row = []; for (var x = 0; x < W; x++) row.push('.'); grid.push(row); }
+  o.ground.forEach(function(seg){ for (var x = seg[0]; x <= seg[1] && x < W; x++){ grid[10][x] = '#'; grid[11][x] = '#'; } });
+  (o.ledges || []).forEach(function(L){ for (var i = 0; i < L[2]; i++){ if (L[0] + i < W) grid[L[1]][L[0] + i] = '='; } });
+  (o.blocks || []).forEach(function(b){ grid[b[1]][b[0]] = b[2]; });
+  (o.coinRows || []).forEach(function(c){ for (var i = 0; i < c[2]; i++){ if (c[0] + i < W) grid[c[1]][c[0] + i] = 'C'; } });
+  (o.enemies || []).forEach(function(e){ grid[9][e[0]] = e[1]; });
+  grid[9][2] = '@'; grid[9][W - 3] = 'F';
+  return { name:o.name, par:o.par, sky:o.sky, ground:o.ground, dirt:o.dirt, platforms:o.platforms || [],
+    rows: grid.map(function(r){ return r.join(''); }), world:o.world, shards:o.shards, springs:o.springs || [],
+    guardian: !!o.guardian, glide: o.glide || null };
+}
+LEVELS.push(genLevel({ name:"Crystal Entry", par:110, world:1, w:88, sky:["#131a33","#2c4a7c"], dirt:"#2c3550",
+  ground:[[0,17],[21,40],[44,63],[67,87]], ledges:[[24,7,4],[48,6,4],[70,7,4]], blocks:[[30,6,'?'],[31,6,'B'],[32,6,'!'],[55,6,'?']],
+  coinRows:[[24,6,4],[48,5,4],[10,8,5]], enemies:[[12,'w'],[30,'s'],[50,'w'],[72,'s'],[80,'h']],
+  shards:[[25,5],[49,4],[71,5]], springs:[[18,9],[41,9],[64,9]] }));
+LEVELS.push(genLevel({ name:"Gemfall Deep", par:125, world:1, w:94, sky:["#0e1430","#3a2d63"], dirt:"#26304d",
+  ground:[[0,14],[18,36],[40,57],[61,76],[80,93]], ledges:[[20,6,4],[44,5,4],[64,6,5],[82,6,4]], blocks:[[26,6,'B'],[27,6,'?'],[50,6,'*'],[51,6,'B']],
+  coinRows:[[20,5,4],[64,5,5],[6,8,4]], enemies:[[10,'s'],[24,'w'],[46,'h'],[66,'s'],[84,'w']],
+  shards:[[21,4],[45,3],[66,4]], springs:[[15,9],[37,9],[58,9],[77,9]] }));
+LEVELS.push(genLevel({ name:"Echo Crystal Hall", par:140, world:1, w:100, sky:["#101736","#274b73"], dirt:"#2c3550",
+  ground:[[0,16],[20,38],[42,60],[64,82],[86,99]], ledges:[[8,6,4],[30,5,5],[52,6,4],[74,5,5]], blocks:[[34,6,'?'],[35,6,'!'],[70,6,'?']],
+  coinRows:[[30,4,5],[74,4,5],[88,8,5]], enemies:[[12,'w'],[28,'s'],[48,'w'],[56,'h'],[72,'s'],[90,'w']],
+  shards:[[9,5],[32,3],[76,3]], springs:[[17,9],[39,9],[61,9],[83,9]],
+  platforms:[{"tx":92,"ty":7,"w":3,"axis":"y","range":2,"speed":1.0}] }));
+LEVELS.push(genLevel({ name:"Cavern Gate", par:150, world:1, w:104, sky:["#0b1030","#3b2d5c"], dirt:"#232c47",
+  ground:[[0,18],[22,42],[46,66],[70,88],[92,103]], ledges:[[26,6,4],[50,5,4],[74,6,4]], blocks:[[32,6,'B'],[33,6,'?'],[58,6,'!'],[59,6,'B']],
+  coinRows:[[26,5,4],[50,4,4],[74,5,4]], enemies:[[12,'s'],[30,'w'],[52,'h'],[70,'s'],[84,'w']],
+  shards:[[27,4],[51,3],[75,4]], springs:[[19,9],[43,9],[67,9],[89,9]], guardian:true }));
+LEVELS.push(genLevel({ name:"Skybridge Dawn", par:130, world:2, w:96, sky:["#3a6bd8","#bfe3ff"], dirt:"#4a3a63",
+  ground:[[0,16],[20,37],[41,58],[62,79],[83,95]], ledges:[[24,6,4],[46,5,4],[68,6,4]], blocks:[[30,6,'?'],[56,6,'!']],
+  coinRows:[[24,5,4],[46,4,4],[68,5,4]], enemies:[[12,'w'],[30,'h'],[50,'w'],[72,'h'],[88,'s']],
+  shards:[[25,4],[47,3],[69,4]], springs:[[17,9],[38,9],[59,9],[80,9]], glide:[44,5],
+  platforms:[{"tx":84,"ty":7,"w":3,"axis":"x","range":3,"speed":1.1}] }));
+LEVELS.push(genLevel({ name:"Cloudstep Ridge", par:145, world:2, w:102, sky:["#2b4a9e","#a8d4ff"], dirt:"#41355c",
+  ground:[[0,15],[19,36],[40,57],[61,78],[82,101]], ledges:[[22,5,5],[44,6,4],[66,5,5],[86,6,4]], blocks:[[28,6,'B'],[29,6,'?'],[60,6,'*']],
+  coinRows:[[22,4,5],[66,4,5],[90,8,5]], enemies:[[11,'h'],[26,'w'],[46,'s'],[68,'h'],[88,'w']],
+  shards:[[23,3],[45,5],[68,3]], springs:[[16,9],[37,9],[58,9],[79,9]], glide:[64,4],
+  platforms:[{"tx":92,"ty":6,"w":3,"axis":"y","range":3,"speed":1.0}] }));
+LEVELS.push(genLevel({ name:"Aurora Climb", par:160, world:2, w:108, sky:["#16265e","#5a7fd6"], dirt:"#382e52",
+  ground:[[0,17],[21,39],[43,61],[65,83],[87,107]], ledges:[[10,6,4],[30,5,4],[54,6,5],[76,5,4],[94,6,4]], blocks:[[36,6,'?'],[37,6,'!'],[80,6,'?']],
+  coinRows:[[30,4,4],[54,5,5],[94,5,4]], enemies:[[13,'w'],[28,'h'],[48,'s'],[70,'w'],[90,'h'],[100,'s']],
+  shards:[[11,5],[31,3],[77,3]], springs:[[18,9],[40,9],[62,9],[84,9]], glide:[52,4],
+  platforms:[{"tx":98,"ty":7,"w":3,"axis":"x","range":3,"speed":1.2}] }));
+LEVELS.push(genLevel({ name:"Starlight Summit", par:175, world:2, w:114, sky:["#0b1030","#26336e"], dirt:"#2a2140",
+  ground:[[0,16],[20,38],[42,60],[64,82],[86,104],[108,113]], ledges:[[26,6,4],[48,5,5],[72,6,4],[92,5,4]], blocks:[[34,6,'B'],[35,6,'?'],[36,6,'!'],[78,6,'*']],
+  coinRows:[[26,5,4],[48,4,5],[92,4,4]], enemies:[[12,'s'],[30,'w'],[50,'h'],[70,'s'],[90,'w'],[100,'h']],
+  shards:[[27,4],[50,3],[93,3]], springs:[[17,9],[39,9],[61,9],[83,9],[105,9]], guardian:true, glide:[70,4],
+  platforms:[{"tx":106,"ty":6,"w":3,"axis":"y","range":3,"speed":1.1}] }));
+
+/* ============================================================================
+   ENGINE
+   ============================================================================ */
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var SOLID = { '#':1, '=':1, 'L':1, 'B':1, '?':1, '!':1, '*':1, 'u':1, 'V':1 };
+var GRAV = 2100;
+/* FUN PASS tuning (Celeste published numbers, research report §7):
+   rise gravity 2100 with jump speed 800 -> apex 0.38s, height ~3.8 tiles.
+   Fall gravity is 1.6x rise gravity; fall speed capped. Coyote 0.10s,
+   jump buffer 0.12s, ground accel reaches top speed (245) in ~0.08s,
+   air accel exactly 0.65x ground accel. */
+var FALL_MULT = 1.6, MAX_FALL = 1150;
+var COYOTE_T = 0.10, JUMP_BUF_T = 0.12;
+var RUN_ACCEL_G = 3200, RUN_ACCEL_A = 2080;
+var hitStop = 0, shakeT = 0, shakeDur = 0.28, shakeMag = 0, diedThisFrame = false;
+function doHitStop(sec){ hitStop = Math.max(hitStop, sec); }
+/* EXCITEMENT PASS (presentation only): slow-mo timer (world runs at half
+   speed while it lasts), expanding ring shockwaves, and a tiny scheduler
+   for staggered effects (confetti showers). None of this touches physics
+   constants or level data. */
+var slowMoT = 0;
+function doSlowMo(sec){ slowMoT = Math.max(slowMoT, sec); }
+var flashT = 0;   /* guardian-hit impact flash (renders while > 0) */
+var rings = [];
+function spawnRing(x, y, color){
+  rings.push({ x:x, y:y, r:6, life:0.32, max:0.32, color:color || '#ffffff' });
+  if (rings.length > 10) rings.shift();
+}
+var fxQueue = [];
+function fxAfter(delay, fn){ fxQueue.push({ t:delay, fn:fn }); }
+function doShake(mag, dur){ shakeMag = mag; shakeT = dur; shakeDur = dur; }
+
+var state = 'menu';           /* menu | intro | play | pause | tally | over */
+var run = null;               /* { levelIdx, score, coins, lives } */
+var world = null;             /* built per level attempt */
+var cam = { x: 0, y: 0 };
+
+/* ---------- FULL-SCREEN VIEW (render-only) ----------
+   VIEW_W / VIEW_H are the live view size in world units. In the classic
+   menu layout the view is the original 960x480. During play the canvas
+   fills the whole viewport and the view is sized for BIG tiles:
+   ~13 tiles across in landscape, ~6 in portrait — Nova (drawn
+   ~52 units tall with the size pass below) stands ~84 CSS px on a
+   390-wide portrait phone, about 1/10 of the screen height (the
+   rebalance: the earlier 4.2-across pass overshot and she read TOO
+   large). The world is
+   WORLD_H (480) units tall: a taller view anchors the world to the
+   bottom and the extra height is open sky; a shorter view gets a
+   vertical camera window that follows Nova. The camera leads in the
+   facing/run direction so pits and enemies show before they arrive.
+   Physics and level data never see any of this — it only changes what
+   the camera shows. */
+var WORLD_H = ROWS * TILE;   /* 480 */
+var viewSX = 1, viewSY = 1;   /* device px per world unit */
+var fsMode = false, fsW = 0, fsH = 0;
+function layoutView(){
+  var wantFs = (state === 'play' || state === 'pause');
+  var iw = window.innerWidth || 0, ih = window.innerHeight || 0;
+  if (!wantFs && !fsMode) return;
+  if (wantFs && fsMode && iw === fsW && ih === fsH) return;
+  fsMode = wantFs; fsW = iw; fsH = ih;
+  if (!wantFs){
+    VIEW_W = 960; VIEW_H = 480;
+    if (canvas.width !== 960 || canvas.height !== 480){ canvas.width = 960; canvas.height = 480; }
+    viewSX = 1; viewSY = 1;
+  } else {
+    var tilePx = (iw >= ih)
+      ? Math.min(76, Math.max(52, iw / 13))       /* landscape: ~13 tiles across */
+      : Math.min(76, Math.max(56, iw / 6));       /* portrait: ~6 tiles across — Nova ~84 CSS px at 390 wide */
+    VIEW_W = Math.max(150, Math.round(iw / tilePx * TILE));
+    VIEW_H = Math.max(140, Math.round(VIEW_W * ih / iw));
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(iw * dpr);
+    canvas.height = Math.round(ih * dpr);
+    viewSX = canvas.width / VIEW_W;
+    viewSY = canvas.height / VIEW_H;
+  }
+  if (world){   /* keep the camera inside the world under the new view size */
+    cam.x = Math.max(0, Math.min(cam.x, Math.max(0, world.w * TILE - VIEW_W)));
+    var loY = Math.min(0, WORLD_H - VIEW_H), hiY = Math.max(0, WORLD_H - VIEW_H);
+    cam.y = Math.max(loY, Math.min(cam.y, hiY));
+  }
+}
+function camYTarget(centerY){
+  var loY = Math.min(0, WORLD_H - VIEW_H), hiY = Math.max(0, WORLD_H - VIEW_H);
+  if (VIEW_H > WORLD_H) return loY + Math.min(150, (VIEW_H - WORLD_H) / 2);   /* tall view: the world rests low over the control shelf, the extra height is open sky */
+  return Math.max(loY, Math.min(centerY - VIEW_H * 0.55, hiY));               /* short view: follow Nova, framed a touch below centre */
+}
+window.addEventListener('resize', function(){ fsW = 0; fsH = 0; layoutView(); });
+window.addEventListener('orientationchange', function(){ fsW = 0; fsH = 0; layoutView(); });
+var elapsed = 0;              /* seconds in current level attempt */
+var timeNow = 0;
+
+var player = null;
+function newPlayer(x, y, form){
+  return { x:x, y:y, w:26, h:30, vx:0, vy:0, face:1, form:form||0,
+    onGround:false, coyote:0, jumpBuf:0, jumpCut:true, chain:0,
+    hurtT:0, sparkleT:0, throwCd:0, squashT:0, squashAmt:0.7, crouchT:0, dustT:0, gliding:false, plat:null, glideT:0 };
+}
+function setForm(f){
+  var feet = player.y + player.h;
+  player.form = f;
+  if (f === 0){ player.w = 26; player.h = 30; } else { player.w = 30; player.h = 54; }
+  player.y = feet - player.h;
+}
+
+/* ---------- particles (pooled, capped ~350) ---------- */
+var PMAX = 350, particles = [], pIdx = 0;
+for (var pi = 0; pi < PMAX; pi++) particles.push({ on:false, x:0, y:0, vx:0, vy:0, life:0, max:1, size:3, color:'#fff', grav:0 });
+function spawnP(x, y, vx, vy, life, size, color, grav){
+  var p = particles[pIdx]; pIdx = (pIdx + 1) % PMAX;
+  p.on = true; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = life; p.max = life; p.size = size; p.color = color; p.grav = grav || 0;
+}
+function burst(x, y, n, color, speed, life, size, grav){
+  for (var i = 0; i < n; i++){
+    var a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * (speed || 160);
+    spawnP(x, y, Math.cos(a) * s, Math.sin(a) * s - 60, (life || 0.5) * (0.6 + Math.random() * 0.7), size || 3, color, grav || 500);
+  }
+}
+var popups = [];
+function popup(x, y, text, color){ popups.push({ x:x, y:y, text:text, life:0.9, color:color || '#ffd166' }); if (popups.length > 24) popups.shift(); }
+
+/* ---------- world building ---------- */
+function buildWorld(levelIdx){
+  var L = LEVELS[levelIdx];
+  var grid = [], coins = [], enemies = [], spawn = { x: 80, y: 300 }, gateTx = -1;
+  for (var y = 0; y < ROWS; y++){
+    var row = (L.rows[y] || '').split('');
+    while (row.length < L.rows[0].length) row.push('.');
+    grid.push(row);
+    for (var x = 0; x < row.length; x++){
+      var c = row[x];
+      if (c === 'C'){ coins.push({ bx:x * TILE + 20, by:y * TILE + 20, ox:0, oy:0, taken:false }); grid[y][x] = '.'; }
+      else if (c === '@'){ spawn = { x:x * TILE + 7, y:(y + 1) * TILE - 30 }; grid[y][x] = '.'; }
+      else if (c === 'F'){ gateTx = x; grid[y][x] = '.'; }
+      else if (c === 'w' || c === 's' || c === 'h'){
+        enemies.push(newEnemy(c, x * TILE + 4, (y + 1) * TILE - 28));
+        grid[y][x] = '.';
+      }
+    }
+  }
+  var plats = (L.platforms || []).map(function(p){
+    return { bx:p.tx * TILE, by:p.ty * TILE, w:p.w * TILE, h:16, axis:p.axis, range:p.range * TILE,
+             speed:p.speed, t:Math.random() * 6.28, x:p.tx * TILE, y:p.ty * TILE, dx:0, dy:0 };
+  });
+  var shards = (L.shards || []).map(function(sh, i){ return { idx:i, x:sh[0] * TILE + 20, y:sh[1] * TILE + 20, taken: !!((save.progress.shards[levelIdx]|0) & (1 << i)) }; });
+  var springs = (L.springs || []).map(function(sp){ return { x:sp[0] * TILE + 2, y:10 * TILE - 14, w:36, h:14, anim:0 }; });
+  var guardian = null;
+  if (L.guardian){
+    guardian = { kind:'G', x:(gateTx - 4) * TILE, y:9 * TILE, w:56, h:52, vx:0, vy:0, hp:3, dead:false,
+      onGround:false, state:'idle', timer:1.2, dir:-1, hurtT:0, roared:false };
+    guardian.y = 10 * TILE - guardian.h;
+  }
+  var w2 = { idx:levelIdx, def:L, grid:grid, w:L.rows[0].length, coins:coins, enemies:enemies,
+           items:[], embers:[], plats:plats, spawn:spawn, gateTx:gateTx, bumps:{}, done:false,
+           shards:shards, springs:springs, guardian:guardian, gateMsgT:0,
+           hidden:{}, vineTiles:{}, vines:[], coinBricks:{}, vineBlock:null, goalStarted:false, goalStartT:-1 };
+  if (L.glide) w2.items.push({ kind:'glide', x:L.glide[0] * TILE + 5, y:L.glide[1] * TILE, w:30, h:30, vx:0, vy:0, emerge:0, onGround:false, dir:1, float:true });
+  /* secrets for this level (presentation + placement only; physics and the
+     required path never depend on them) */
+  var SD = SECRET_DEFS[levelIdx];
+  if (SD){
+    (SD.hidden || []).forEach(function(h){ w2.hidden[h[0] + ',' + h[1]] = h[2]; });
+    (SD.coinBricks || []).forEach(function(b){ w2.coinBricks[b[0] + ',' + b[1]] = 1; });
+    (SD.sign || []).forEach(function(s){ coins.push({ bx:s[0] * TILE + 20, by:s[1] * TILE + 20, ox:0, oy:0, taken:false }); });
+    if (SD.vine){
+      var vb = SD.vine;
+      grid[vb.ty][vb.tx] = 'V';
+      /* the strip has a gap in the vine's own column — Nova climbs up
+         THROUGH it and steps onto the ledges either side (the leaders'
+         cloud-platform trick); the way back down is the same gap, or
+         walking off either end */
+      for (var sx = vb.x0; sx <= vb.x1; sx++) if (sx !== vb.tx && grid[vb.stripTy][sx] === '.') grid[vb.stripTy][sx] = '=';
+      for (var scx = vb.x0 + 1; scx < vb.x1; scx++) coins.push({ bx:scx * TILE + 20, by:(vb.stripTy - 1) * TILE + 20, ox:0, oy:0, taken:false });
+      w2.items.push({ kind:'sparkle', x:((vb.x0 + vb.x1) / 2) * TILE + 5, y:(vb.stripTy - 1) * TILE, w:30, h:30, vx:0, vy:0, emerge:0, onGround:false, dir:1, float:true });
+      w2.vineBlock = { tx:vb.tx, ty:vb.ty, stripTy:vb.stripTy, grown:false };
+    }
+  }
+  return w2;
+}
+function newEnemy(kind, x, y){
+  var e = { kind:kind, x:x, y:y, vx:0, vy:0, dead:false, onGround:false, state:'walk', timer:0, dir:-1, hopWait:0.4 };
+  if (kind === 'w'){ e.w = 32; e.h = 28; e.vx = -55; }
+  if (kind === 's'){ e.w = 34; e.h = 26; e.vx = -38; }
+  if (kind === 'h'){ e.w = 30; e.h = 30; e.vx = 0; }
+  e.y = y + (30 - e.h);
+  return e;
+}
+function tileAt(tx, ty){
+  if (tx < 0) return '#';
+  if (ty < 0 || ty >= ROWS || tx >= world.w) return '.';
+  return world.grid[ty][tx];
+}
+function isSolid(tx, ty){ return !!SOLID[tileAt(tx, ty)]; }
+
+/* ---------- AABB vs tile movement ---------- */
+function moveEntity(e, dt, isPlayer){
+  var result = { hitHead:null, hitWall:false };
+  /* X axis, in small steps */
+  var steps = Math.max(1, Math.ceil(Math.abs(e.vx * dt) / 18));
+  var sdt = dt / steps;
+  for (var s = 0; s < steps; s++){
+    e.x += e.vx * sdt;
+    if (e.vx > 0){
+      var txr = Math.floor((e.x + e.w) / TILE);
+      for (var ty = Math.floor(e.y / TILE); ty <= Math.floor((e.y + e.h - 1) / TILE); ty++)
+        if (isSolid(txr, ty)){ e.x = txr * TILE - e.w - 0.01; result.hitWall = true; break; }
+    } else if (e.vx < 0){
+      var txl = Math.floor(e.x / TILE);
+      for (var ty2 = Math.floor(e.y / TILE); ty2 <= Math.floor((e.y + e.h - 1) / TILE); ty2++)
+        if (isSolid(txl, ty2)){ e.x = (txl + 1) * TILE + 0.01; result.hitWall = true; break; }
+    }
+  }
+  /* Y axis */
+  e.onGround = false;
+  steps = Math.max(1, Math.ceil(Math.abs(e.vy * dt) / 18));
+  sdt = dt / steps;
+  for (var s2 = 0; s2 < steps; s2++){
+    e.y += e.vy * sdt;
+    if (e.vy > 0){
+      var tyb = Math.floor((e.y + e.h) / TILE);
+      for (var tx = Math.floor(e.x / TILE); tx <= Math.floor((e.x + e.w - 1) / TILE); tx++)
+        if (isSolid(tx, tyb)){ e.y = tyb * TILE - e.h - 0.01; e.vy = 0; e.onGround = true; break; }
+    } else if (e.vy < 0){
+      var tyt = Math.floor(e.y / TILE);
+      var best = null, bestD = 1e9;
+      for (var tx2 = Math.floor(e.x / TILE); tx2 <= Math.floor((e.x + e.w - 1) / TILE); tx2++)
+        if (isSolid(tx2, tyt)){
+          var d = Math.abs((tx2 * TILE + TILE / 2) - (e.x + e.w / 2));
+          if (d < bestD){ bestD = d; best = { tx:tx2, ty:tyt }; }
+        }
+      if (best){
+        /* corner correction (player only, Celeste-style): if a sideways nudge
+           of up to half a tile clears the head row, slide around the edge
+           instead of bonking */
+        var corrected = false;
+        if (isPlayer){
+          var offs = [-4, 4, -8, 8, -12, 12, -16, 16, -20, 20];
+          for (var oi = 0; oi < offs.length && !corrected; oi++){
+            var nx2 = e.x + offs[oi], blocked = false;
+            for (var hx = Math.floor(nx2 / TILE); hx <= Math.floor((nx2 + e.w - 1) / TILE); hx++)
+              if (isSolid(hx, tyt)){ blocked = true; break; }
+            if (!blocked){ e.x = nx2; corrected = true; }
+          }
+        }
+        if (!corrected){ e.y = (tyt + 1) * TILE + 0.01; e.vy = 0; result.hitHead = best; }
+      }
+    }
+    if (result.hitHead) break;
+  }
+  return result;
+}
+
+/* ---------- scoring / economy hooks ---------- */
+function addScore(n, x, y){ run.score += n; if (x !== undefined) popup(x, y, '+' + n); }
+/* coin chain (feel only — pays nothing extra): quick successive coins
+   climb a pitch ladder and show a chain counter from x3 up */
+var coinChain = 0, coinChainT = 0;
+function collectCoin(x, y){
+  coinChain++; coinChainT = 1.6;
+  if (coinChain > 1) SFX.coinChain(coinChain); else SFX.coin();
+  run.coins++;
+  addScore(200, x, y - 10);
+  earnStarCoins(1);
+  burst(x, y, 6, '#ffd166', 120, 0.4, 3, 300);
+  burst(x, y, 5, '#fff3c4', 190, 0.32, 2.5, 60);   /* sparkle burst on every coin */
+  if (coinChain >= 3) popup(x, y - 40, 'x' + coinChain + '!', '#ffe66d');
+  if (run.coins >= 100){ run.coins -= 100; run.lives++; popup(x, y - 34, '1UP!', '#37d67a'); }
+}
+
+/* ---------- blocks ---------- */
+function bumpBlock(tx, ty){
+  var c = tileAt(tx, ty), cx = tx * TILE + 20, cy = ty * TILE;
+  if (c === '?' || c === '!' || c === '*'){
+    world.grid[ty][tx] = 'u';
+    world.bumps[tx + ',' + ty] = 0.0001;
+    if (c === '?'){ collectCoin(cx, cy - 6); }
+    else {
+      var kind = (c === '*') ? 'sparkle' : (player.form === 0 ? 'berry' : 'flower');
+      world.items.push({ kind:kind, x:tx * TILE + 5, y:ty * TILE - 30, w:30, h:30, vx:0, vy:0, emerge:0.6, onGround:false, dir:1 });
+      popup(cx, cy - 8, kind === 'berry' ? 'Sun Berry!' : (kind === 'flower' ? 'Ember Flower!' : 'Moon Sparkle!'), '#ffe66d');
+    }
+  } else if (c === 'B'){
+    /* bricks shatter for every Nova form now (the leaders' rule, softened:
+       small Nova breaks them too — points + debris, and a few hide coins) */
+    world.grid[ty][tx] = '.';
+    addScore(50, cx, cy);
+    burst(cx, cy + 20, 12, '#c96f3f', 240, 0.6, 4, 700);
+    burst(cx, cy + 20, 6, '#e8a06a', 150, 0.45, 3, 600);
+    if (world.coinBricks[tx + ',' + ty]){ collectCoin(cx, cy - 6); popup(cx, cy - 28, 'Secret coin!', '#ffe66d'); }
+  } else if (c === 'V'){
+    world.bumps[tx + ',' + ty] = 0.0001;
+    growVine();
+  } else if (SOLID[c]){
+    world.bumps[tx + ',' + ty] = 0.0001;
+  }
+}
+
+/* ---------- secrets at runtime ---------- */
+function revealHidden(tx, ty){
+  var kind = world.hidden[tx + ',' + ty];
+  if (!kind) return false;
+  delete world.hidden[tx + ',' + ty];
+  world.grid[ty][tx] = 'u';
+  world.bumps[tx + ',' + ty] = 0.0001;
+  var cx = tx * TILE + 20, cy = ty * TILE;
+  burst(cx, cy + 20, 10, '#ffe66d', 180, 0.5, 3, 300);
+  if (kind === 'coin'){ collectCoin(cx, cy - 6); popup(cx, cy - 30, 'Secret block!', '#ffe66d'); }
+  else if (kind === 'sparkle'){
+    world.items.push({ kind:'sparkle', x:tx * TILE + 5, y:ty * TILE - 30, w:30, h:30, vx:0, vy:0, emerge:0.6, onGround:false, dir:1 });
+    popup(cx, cy - 8, 'Secret Sparkle!', '#ffe66d');
+  } else if (kind === 'shard'){
+    world.items.push({ kind:'shardlet', x:tx * TILE + 5, y:ty * TILE - 30, w:30, h:30, vx:0, vy:0, emerge:0.6, onGround:false, dir:1 });
+    popup(cx, cy - 8, 'SECRET SHARD!', '#ffe66d');
+  }
+  return true;
+}
+function growVine(){
+  var vb = world.vineBlock;
+  if (!vb || vb.grown) return;
+  vb.grown = true;
+  /* the vine pokes one tile ABOVE the strip, so Nova climbs past the
+     ledge line and steps sideways onto it (and drops back the same way) */
+  for (var ty = vb.stripTy - 1; ty < vb.ty; ty++) world.vineTiles[vb.tx + ',' + ty] = 1;
+  world.vines.push({ tx:vb.tx, topTy:vb.stripTy - 1, botTy:vb.ty - 1 });
+  SFX.spring();
+  popup(vb.tx * TILE + 20, vb.ty * TILE - 12, 'A sky vine!', '#7bf1a8');
+  burst(vb.tx * TILE + 20, vb.ty * TILE, 10, '#7bf1a8', 150, 0.6, 3, 200);
+}
+
+/* ---------- damage / death ---------- */
+function hurtPlayer(){
+  SFX.hurt();
+  if (player.sparkleT > 0 || player.hurtT > 0 || state !== 'play') return;
+  if (player.form > 0){
+    setForm(player.form - 1);
+    player.hurtT = 2;
+    doShake(4, 0.2);   /* small decaying shake — heavy events only */
+    burst(player.x + player.w / 2, player.y + player.h / 2, 12, '#ffb703', 200, 0.5, 3, 400);
+  } else die();
+}
+function die(){
+  if (state !== 'play') return;
+  SFX.die();
+  run.lives--;
+  burst(player.x + player.w / 2, player.y + player.h / 2, 18, '#ef476f', 260, 0.7, 4, 500);
+  doShake(6, 0.28);
+  diedThisFrame = true;   /* update() bails after this frame's caller — refs are stale */
+  if (run.lives <= 0){ gameOver(); return; }
+  /* death is cheap (Celeste model): instant respawn at level start, same
+     frame — no intro overlay, no fade, lives economy unchanged */
+  loadLevel(run.levelIdx, 0);
+  player.hurtT = 1.2;   /* brief spawn protection */
+  hideOverlay();
+  SFX.respawn();
+  state = 'play';
+}
+
+/* ---------- level flow ---------- */
+function loadLevel(idx, keepForm){
+  world = buildWorld(idx);
+  buildLevelArt(idx);   /* GFX PASS: pre-render tile sprites + parallax layers for this level */
+  if (world.def.world !== fadeWorld){ fadeWorld = world.def.world; fadeStartT = timeNow; }
+  elapsed = 0;
+  player = newPlayer(world.spawn.x, world.spawn.y, keepForm || 0);
+  if (keepForm) setForm(keepForm);
+  cam.x = Math.max(0, Math.min(player.x + player.w / 2 - VIEW_W * 0.32, world.w * TILE - VIEW_W));
+  cam.y = camYTarget(player.y + player.h / 2);
+  popups.length = 0;
+}
+function startRun(idx, skipIntro){
+  if (idx >= FREE_LEVEL_COUNT && !SG_FULL){ showMenu(); if (window.SG_OPEN_STORE) window.SG_OPEN_STORE(); return; }
+  run = { levelIdx:idx, score:0, coins:0, lives: 3 + (owned('heart') ? 1 : 0) + (owned('heart2') ? 1 : 0) };
+  loadLevel(idx, 0);
+  if (skipIntro){ hideOverlay(); state = 'play'; SFX.startAmb(idx); }
+  else showIntro(false);
+}
+/* ---------- the GOAL ritual ----------
+   Touching the goal banner (with the guardian down, where one stands)
+   runs the clear ritual: the banner slides down the pole, the fanfare
+   plays, confetti pops at the base, and fireworks burst overhead —
+   1 + 1 per full 12 seconds left under par, capped at 5 (our version of
+   the leaders' timer-keyed fireworks). Then the existing tally. The fx
+   queue, particles and timeNow already tick in frame() for every state
+   except 'pause', so state 'goal' animates without touching the loop. */
+function startGoalRitual(){
+  if (world.goalStarted || world.done) return;
+  world.goalStarted = true;
+  world.goalStartT = timeNow;
+  state = 'goal';
+  SFX.fanfare();
+  var remain = Math.max(0, world.def.par - elapsed);
+  var fw = Math.max(1, Math.min(5, 1 + Math.floor(remain / 12)));
+  var gx = world.gateTx * TILE + 20;
+  for (var i = 0; i < fw; i++){
+    (function(k){
+      fxAfter(0.55 + k * 0.3, function(){
+        var fx2 = gx + (k - (fw - 1) / 2) * 55, fy2 = 150 - (k % 3) * 34;
+        burst(fx2, fy2, 22, ['#ffd166', '#ff5d8f', '#7bf1a8', '#6ec3ff', '#ffe66d'][k % 5], 300, 0.9, 3.5, 260);
+        spawnRing(fx2, fy2, '#ffffff');
+        SFX.shard();
+      });
+    })(i);
+  }
+  fxAfter(0.3, function(){
+    burst(gx, 330, 18, '#ffd166', 240, 0.8, 3.5, 330);
+    burst(gx, 330, 12, '#ff5d8f', 200, 0.8, 3, 300);
+  });
+  fxAfter(1.7, function(){ levelComplete(); });
+}
+
+function levelComplete(){
+  if (world.done) return;
+  world.done = true;
+  state = 'tally';
+  var L = world.def;
+  var coinBonus = run.coins * 10;
+  var tBonus = tallyBonus(L.par, elapsed);
+  run.score += coinBonus + tBonus;
+  var isFirst = !save.progress.cleared[run.levelIdx];
+  save.progress.cleared[run.levelIdx] = true;
+  var medal = elapsed <= L.par;
+  if (medal) save.progress.medals[run.levelIdx] = true;
+  var stars = earnStarCoins(starCoinsForLevel(L.par, elapsed, run.coins) + (isFirst ? 50 : 0));
+  if (run.levelIdx % 4 === 3) SFX.worldFanfare(); else SFX.fanfare();
+  SFX.stopAmb();
+  if (run.levelIdx + 2 > (save.unlocked || 1)){ save.unlocked = run.levelIdx + 2; }
+  if (run.score > save.best) save.best = run.score;
+  persist();
+  burst(player.x + player.w / 2, player.y, 30, '#ffd166', 300, 0.9, 4, 400);
+  /* celebration shower: staggered confetti + star bursts over the tally
+     (fxQueue keeps ticking behind the overlay — state 'tally' is not pause) */
+  var celebX = player.x + player.w / 2, celebY = player.y - 10;
+  [0.15, 0.4, 0.65, 0.9].forEach(function(dly, bi){
+    fxAfter(dly, function(){
+      burst(celebX + (bi - 1.5) * 36, celebY - bi * 14, 16, ['#ffd166','#ff5d8f','#7bf1a8','#6ec3ff'][bi], 260, 0.9, 3.5, 330);
+      burst(celebX + (bi - 1.5) * 36, celebY - bi * 14, 5, '#fff7dd', 170, 0.6, 3, 120);
+    });
+  });
+  var last = run.levelIdx >= LEVELS.length - 1;
+  var nextFullLocked = !last && !SG_FULL && (run.levelIdx + 1) >= FREE_LEVEL_COUNT;
+  showOverlay(
+    '<div style="font-size:2.2rem">🎉</div><h2>' + L.name + ' clear!</h2>' +
+    '<div class="tally">' +
+    '<div><span>Time</span><span>' + fmtTime(elapsed) + ' (par ' + fmtTime(L.par) + ')</span></div>' +
+    '<div><span>Coins × 10</span><span id="tallyCoins">+0</span></div>' +
+    '<div><span>Time bonus</span><span id="tallyTime">+0</span></div>' +
+    '<div><span>Star Coins earned</span><span id="tallyStars">+0 ⭐</span></div>' +
+    '<div><span>Shards</span><span>' + shardCountOf(save.progress.shards[run.levelIdx]|0) + ' / 3</span></div>' +
+    '<div><span>Par medal</span><span>' + (medal ? '🏅 Earned!' : '— beat ' + fmtTime(L.par)) + '</span></div>' +
+    (isFirst ? '<div><span>First-clear bonus</span><span>included (+50 base)</span></div>' : '') +
+    '<div><span>Score</span><span id="tallyScore">0</span></div></div>' +
+    (last ? '<p><b>You finished every level — Starlight Champion!</b></p><p>Game completion: <b>' + completionPct() + '%</b></p>' : '') +
+    '<p>' + (last
+      ? '<button type="button" class="btn primary big" id="ovAgain">▶ Play again</button>'
+      : '<button type="button" class="btn primary big" id="ovNext">' + (nextFullLocked ? '🌟 World 1 complete — see the Full Game' : '▶ Next level') + '</button>') + '</p>' +
+    '<p><button type="button" class="btn" id="ovMenu">Level select</button></p>');
+  /* tally count-up: the numbers roll to their finals over ~0.9s */
+  (function(){
+    var finals = { tallyCoins: coinBonus, tallyTime: tBonus, tallyStars: stars, tallyScore: run.score };
+    var t0 = Date.now();
+    var iv = setInterval(function(){
+      var k = Math.min(1, (Date.now() - t0) / 900), e = 1 - (1 - k) * (1 - k);
+      for (var id in finals){
+        var el = document.getElementById(id);
+        if (el) el.textContent = (id === 'tallyScore' ? '' : '+') + Math.round(finals[id] * e) + (id === 'tallyStars' ? ' ⭐' : '');
+      }
+      if (k >= 1) clearInterval(iv);
+    }, 40);
+  })();
+  document.getElementById(last ? 'ovAgain' : 'ovNext').addEventListener('click', function(){
+    if (last) startRun(0);
+    else if (nextFullLocked){ showMenu(); if (window.SG_OPEN_STORE) window.SG_OPEN_STORE(); }
+    else { run.levelIdx++; loadLevel(run.levelIdx, player.form); showIntro(false); }
+  });
+  document.getElementById('ovMenu').addEventListener('click', showMenu);
+}
+function gameOver(){
+  state = 'over';
+  if (run && run.score > save.best){ save.best = run.score; }
+  persist();
+  showOverlay(
+    '<div style="font-size:2.2rem">💫</div><h2>Game over</h2>' +
+    '<p>Score <b>' + (run ? run.score : 0) + '</b> · Best <b>' + save.best + '</b></p>' +
+    '<p>Your Star Coins bank is safe — it never resets. Spend it on upgrades and leap again.</p>' +
+    '<p><button type="button" class="btn primary big" id="ovAgain">▶ Play again</button></p>' +
+    '<p><button type="button" class="btn" id="ovMenu">Level select</button></p>');
+  document.getElementById('ovAgain').addEventListener('click', function(){ startRun(0); });
+  document.getElementById('ovMenu').addEventListener('click', showMenu);
+}
+
+/* ============================================================================
+   INPUT
+   ============================================================================ */
+var keys = { left:false, right:false, jump:false, run:false };
+var throwQueued = false;
+var JUMP_KEYS = { ' ':1, 'ArrowUp':1, 'w':1, 'W':1 };
+var GAME_KEYS = { ' ':1, 'ArrowUp':1, 'ArrowDown':1, 'ArrowLeft':1, 'ArrowRight':1, 'w':1, 'a':1, 's':1, 'd':1, 'W':1, 'A':1, 'S':1, 'D':1 };
+document.addEventListener('keydown', function(e){
+  if (GAME_KEYS[e.key]) e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+  if (e.key === 'Shift') keys.run = true;
+  if (e.key === 'x' || e.key === 'X' || e.key === 'f' || e.key === 'F'){ if (!e.repeat) throwQueued = true; }
+  if (JUMP_KEYS[e.key]){
+    if (!keys.jump && player) player.jumpBuf = JUMP_BUF_T;   /* jump buffering */
+    keys.jump = true;
+  }
+  if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape')){
+    if (state === 'play') setPause(true);
+    else if (state === 'pause') setPause(false);
+  }
+});
+document.addEventListener('keyup', function(e){
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+  if (e.key === 'Shift') keys.run = false;
+  if (JUMP_KEYS[e.key]) keys.jump = false;
+});
+/* ---------- touch controls ----------
+   LEFT: a floating analog stick — it appears where the thumb lands in the
+   left control zone and gates left/right past a dead zone. RIGHT: two big
+   buttons, JUMP and ACTION. ACTION is the game's own B button: tap to toss
+   embers (with the Ember Flower), hold to sprint — it always does its job.
+   Every control captures its own pointerId, so the stick and JUMP can be
+   held at the same time and one finger lifting never cancels another. */
+function bindBtn(id, down, up){
+  var el = document.getElementById(id);
+  var active = {};   /* per-pointerId tracking, same discipline as before */
+  function on(e){
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch(err){}
+    var wasEmpty = !Object.keys(active).length;
+    active[e.pointerId] = 1;
+    if (wasEmpty){ el.classList.add('on'); SFX.init(); down(); }
+  }
+  function off(e){
+    if (e && e.pointerId !== undefined) delete active[e.pointerId];
+    if (!Object.keys(active).length){ el.classList.remove('on'); up(); }
+  }
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+}
+bindBtn('tJump', function(){ if (player) player.jumpBuf = JUMP_BUF_T; keys.jump = true; }, function(){ keys.jump = false; });
+bindBtn('tAct', function(){ throwQueued = true; keys.run = true; }, function(){ keys.run = false; });
+var stick = { id:null, cx:0, cy:0 };
+function stickGate(nx){   /* nx in -1..1: past the gate the direction key is held, inside it neither is */
+  keys.left = nx < -0.28;
+  keys.right = nx > 0.28;
+}
+(function(){
+  var zone = document.getElementById('stickZone');
+  var base = document.getElementById('stickBase');
+  var knob = document.getElementById('stickKnob');
+  if (!zone || !base || !knob) return;
+  var R = 46;   /* stick throw, px */
+  function local(e){
+    var r = zone.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function move(e){
+    if (stick.id !== e.pointerId) return;
+    var p = local(e);
+    var dx = p.x - stick.cx, dy = p.y - stick.cy;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d > R){ dx = dx / d * R; dy = dy / d * R; }
+    knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    stickGate(dx / R);
+  }
+  function end(e){
+    if (stick.id !== e.pointerId) return;
+    stick.id = null;
+    base.style.display = 'none';
+    stickGate(0);
+  }
+  zone.addEventListener('pointerdown', function(e){
+    if (stick.id !== null) return;
+    e.preventDefault();
+    try { zone.setPointerCapture(e.pointerId); } catch(err){}
+    stick.id = e.pointerId;
+    var p = local(e);
+    stick.cx = p.x; stick.cy = p.y;
+    base.style.left = p.x + 'px'; base.style.top = p.y + 'px';
+    base.style.display = 'block';
+    knob.style.transform = 'translate(-50%,-50%)';
+    SFX.init();
+  });
+  zone.addEventListener('pointermove', move);
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+  zone.addEventListener('lostpointercapture', end);
+})();
+
+/* ============================================================================
+   UPDATE
+   ============================================================================ */
+function approach(v, target, step){ return v < target ? Math.min(v + step, target) : Math.max(v - step, target); }
+function overlap(a, b, inset){
+  var i = inset || 0;
+  return a.x + i < b.x + b.w - i && a.x + a.w - i > b.x + i && a.y + i < b.y + b.h - i && a.y + a.h - i > b.y + i;
+}
+var STOMP_PTS = [100, 200, 400, 800];
+function bouncePlayer(){
+  SFX.bounce();   /* held/unheld stomp-bounce has its own springier voice */
+  player.vy = keys.jump ? -790 : -440;
+  player.jumpCut = true;
+  player.plat = null;
+  player.dblUsed = false;   /* a stomp bounce refreshes the Star Hop */
+}
+function killEnemy(e, pts, star){
+  SFX.stomp();
+  e.dead = true;
+  addScore(pts, e.x + e.w / 2, e.y);
+  if (star) earnStarCoins(star);
+  burst(e.x + e.w / 2, e.y + e.h / 2, 10, '#c8b8ff', 200, 0.5, 3, 500);
+  burst(e.x + e.w / 2, e.y + e.h / 2, 7, '#ffffff', 260, 0.32, 2.5, 320);   /* squash burst flash */
+}
+function stompEnemy(e){
+  doHitStop(0.05);   /* 3-frame hit-stop on stomp (tiered juice: heavy events only) */
+  SFX.thump();   /* deep stomp thump under the classic stomp voice */
+  spawnRing(e.x + e.w / 2, e.y + e.h, '#ffffff');   /* ground shockwave ring */
+  player.chain = Math.min(player.chain + 1, 4);
+  if (e.kind === 's' && e.state === 'walk'){
+    e.state = 'shell'; e.timer = 9; e.vx = 0;
+    e.y += (e.h - 20); e.h = 20;
+    addScore(100, e.x + e.w / 2, e.y);
+    popup(e.x + e.w / 2, e.y - 16, 'Shell!', '#9fe8b1');
+  } else if (e.kind === 's' && e.state === 'shellmove'){
+    e.state = 'shell'; e.timer = 9; e.vx = 0;
+    addScore(100, e.x + e.w / 2, e.y);
+  } else {
+    var sPts = STOMP_PTS[Math.min(player.chain - 1, 3)];
+    killEnemy(e, sPts, 2);
+    if (player.chain >= 2){   /* stomp chain escalation you can HEAR + see */
+      SFX.chainPitch(player.chain);
+      popup(e.x + e.w / 2, e.y - 30, 'CHAIN ×' + player.chain + ' — ' + sPts + '!', '#ffe66d');
+    }
+  }
+  bouncePlayer();
+}
+function kickShell(e, dir){
+  SFX.kick();
+  e.state = 'shellmove'; e.dir = dir; e.vx = dir * 430; e.grace = 0.15;
+  e.x += dir * 8;
+  addScore(100, e.x + e.w / 2, e.y);
+  burst(e.x + e.w / 2, e.y + 10, 6, '#9fe8b1', 140, 0.35, 3, 300);
+}
+function throwEmbers(){
+  var n = owned('ember3') ? 3 : (owned('ember2') ? 2 : 1);
+  if (world.embers.length + n > 6) n = 6 - world.embers.length;
+  for (var i = 0; i < n; i++){
+    world.embers.push({ x: player.x + player.w / 2 - 7 + player.face * 14, y: player.y + 12,
+      w:14, h:14, vx: player.face * (390 - i * 40), vy: -70 - i * 90, life: 3, onGround:false });
+  }
+  if (n > 0){
+    player.throwCd = 0.28;
+    SFX.toss();   /* ember toss feedback: sound + recoil + muzzle flash */
+    player.vx -= player.face * 45;
+    burst(player.x + player.w / 2 + player.face * 16, player.y + 12, 4, '#ff9f43', 120, 0.25, 3, 100);
+  }
+}
+
+function update(dt){
+  elapsed += dt;
+  /* teaching prompts: dismiss on the correct action, then offer the next */
+  teachTick(dt);
+  if (teachKey === 'move' && (keys.left || keys.right)) teachDone('move');
+  else if (teachKey === 'jump' && player.jumpBuf > 0) teachDone('jump');
+  else if (teachKey === 'hop' && player.dblUsed) teachDone('hop');
+  else if (teachKey === 'act' && keys.run) teachDone('act');
+  if (!teachKey){
+    if (!save.taught.move) teach('move', 'Push the stick to run');
+    else if (!save.taught.jump && player.onGround) teach('jump', 'Tap JUMP to hop');
+    else if (!save.taught.hop && !player.onGround && !player.dblUsed) teach('hop', 'Tap JUMP again — Star Hop!');
+    else if (!save.taught.act && player.onGround) teach('act', 'Hold ✦ ACTION to sprint');
+  }
+  diedThisFrame = false;
+  var p = player;
+  if (coinChainT > 0){ coinChainT -= dt; if (coinChainT <= 0) coinChain = 0; }
+  /* platforms */
+  world.plats.forEach(function(pl){
+    var off = Math.sin(pl.t) * pl.range;
+    pl.t += dt * pl.speed * (pl.axis === 'x' ? 0.55 : 0.45);
+    var nx = pl.bx + (pl.axis === 'x' ? off : 0);
+    var ny = pl.by + (pl.axis === 'y' ? off : 0);
+    pl.dx = nx - pl.x; pl.dy = ny - pl.y; pl.x = nx; pl.y = ny;
+  });
+  /* carry */
+  if (p.plat){
+    p.x += p.plat.dx; p.y += p.plat.dy;
+    if (p.x + p.w < p.plat.x || p.x > p.plat.x + p.plat.w) p.plat = null;
+  }
+  /* horizontal run: acceleration / deceleration */
+  var maxSpeed = keys.run ? 345 : 245;
+  var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir !== 0){
+    p.vx = approach(p.vx, dir * maxSpeed, (p.onGround ? RUN_ACCEL_G : RUN_ACCEL_A) * dt);
+    p.face = dir;
+  } else {
+    p.vx = approach(p.vx, 0, (p.onGround ? 2800 : 500) * dt);
+  }
+  /* coyote time + buffered jump */
+  p.coyote = p.onGround ? COYOTE_T : Math.max(0, p.coyote - dt);
+  p.jumpBuf = Math.max(0, p.jumpBuf - dt);
+  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)){
+    p.vy = -(owned('boots') ? 880 : 800);       /* Spring Boots: +10% jump */
+    SFX.jump();
+    p.crouchT = 0.05;   /* anticipation crouch squash on the launch frames */
+    p.jumpBuf = 0; p.coyote = 0; p.jumpCut = false; p.plat = null; p.onGround = false; p.dblUsed = false;
+    burst(p.x + p.w / 2, p.y + p.h, 5, '#ffffff', 90, 0.3, 2, 200);
+  }
+  /* STAR HOP (substance): one mid-air second jump per airborne stretch — tap
+     JUMP again while airborne to hop off a burst of starlight. Refreshed by
+     landing, a stomp bounce or a spring, so chains stay skill-based. */
+  if (p.onGround) p.dblUsed = false;
+  if (p.jumpBuf > 0 && !p.onGround && p.coyote <= 0 && !p.dblUsed && p.vy > -260){
+    p.vy = -690;
+    SFX.jump();
+    p.jumpBuf = 0; p.jumpCut = false; p.dblUsed = true;
+    burst(p.x + p.w / 2, p.y + p.h, 7, '#ffd166', 110, 0.35, 2, 220);
+  }
+  /* SKY VINE climbing: while Nova overlaps a grown vine she clings —
+     hold JUMP to climb, let go to slide down slowly. Landing, stomps and
+     springs still refresh the Star Hop from a climb. */
+  p.climbing = false;
+  if (world.vineTiles){
+    var vTxA = Math.floor((p.x + 4) / TILE), vTxB = Math.floor((p.x + p.w - 4) / TILE);
+    var vTyA = Math.floor((p.y + 6) / TILE), vTyB = Math.floor((p.y + p.h - 6) / TILE);
+    if (world.vineTiles[vTxA + ',' + vTyA] || world.vineTiles[vTxB + ',' + vTyA] ||
+        world.vineTiles[vTxA + ',' + vTyB] || world.vineTiles[vTxB + ',' + vTyB]){
+      p.climbing = true;
+      p.dblUsed = false;
+      if (keys.jump) p.vy = -155;
+      else if (p.vy > 55) p.vy = 55;
+    }
+  }
+  /* variable jump height */
+  if (!keys.jump && !p.jumpCut && p.vy < 0){ p.vy *= 0.45; p.jumpCut = true; }
+  /* gravity: falls are 1.6x rise gravity (Celeste-style fall feel) + Feather Fall glide */
+  p.vy += (p.vy > 0 ? GRAV * FALL_MULT : GRAV) * dt;
+  p.gliding = false;
+  p.glideT = Math.max(0, (p.glideT || 0) - dt);
+  var canGlide = owned('feather') || owned('skyCape') || p.glideT > 0;
+  if (canGlide && keys.jump && p.vy > 60 && !p.onGround){
+    p.vy = Math.min(p.vy, owned('skyCape') ? 45 : 58); p.gliding = true;
+    if (Math.random() < 0.35) spawnP(p.x + p.w / 2, p.y + p.h, -p.face * 30, 20, 0.4, 3, '#cfe8ff', 0);
+  }
+  if (p.vy > MAX_FALL) p.vy = MAX_FALL;
+  var vyBefore = p.vy, wasGround = p.onGround;
+  var mv = moveEntity(p, dt, true);
+  if (mv.hitHead) bumpBlock(mv.hitHead.tx, mv.hitHead.ty);
+  /* secret blocks are not solid, so the head-hit above never sees them:
+     if Nova's head crossed into a hidden block's tile while rising, the
+     block reveals (and stops her, exactly like a real block would) */
+  if (vyBefore < 0 && !mv.hitHead && world.hidden){
+    var hTx = Math.floor((p.x + p.w / 2) / TILE), hTy = Math.floor(p.y / TILE);
+    if (world.hidden[hTx + ',' + hTy]){ p.y = (hTy + 1) * TILE + 0.01; p.vy = 0; revealHidden(hTx, hTy); }
+  }
+  /* moving-platform landing */
+  if (!p.onGround && p.vy >= 0){
+    for (var i = 0; i < world.plats.length; i++){
+      var pl = world.plats[i];
+      if (p.x + p.w > pl.x + 2 && p.x < pl.x + pl.w - 2 && Math.abs((p.y + p.h) - pl.y) < 15){
+        p.y = pl.y - p.h; p.vy = 0; p.onGround = true; p.plat = pl; break;
+      }
+    }
+  }
+  if (!p.onGround) p.plat = null;
+  if (p.onGround && !wasGround){
+    p.chain = 0;
+    if (vyBefore > 300){   /* landing squash scaled by fall speed + dust + sound */
+      p.squashAmt = Math.min(1, Math.max(0.3, vyBefore / MAX_FALL));
+      p.squashT = 0.10 + 0.08 * p.squashAmt;
+      burst(p.x + p.w / 2, p.y + p.h, 4 + Math.round(6 * p.squashAmt), '#d8c9a3', 110, 0.35, 3, 250);
+      burst(p.x + p.w / 2, p.y + p.h, Math.round(4 + 8 * p.squashAmt), '#efe3c2', 170, 0.42, 2.5, 200);   /* second dust ring, wider on hard falls */
+      if (vyBefore > 380) SFX.land(Math.min(1, vyBefore / MAX_FALL));   /* land thud scaled by fall speed */
+    }
+  }
+  /* run dust while sprinting along the ground */
+  if (p.onGround && Math.abs(p.vx) > 140){
+    p.dustT -= dt;
+    if (p.dustT <= 0){ p.dustT = 0.09; spawnP(p.x + p.w / 2 - p.face * 10, p.y + p.h - 2, -p.face * 30, -24, 0.32, 2.5, '#d8c9a3', 120); }
+  }
+  /* wind streaks at sprint speed (air or ground): thin speed lines trailing
+     behind Nova — pure presentation, capped by the shared particle pool */
+  if (Math.abs(p.vx) > 300 && Math.random() < 0.55)
+    spawnP(p.x + p.w / 2 - p.face * (14 + Math.random() * 10), p.y + 6 + Math.random() * (p.h - 8), -p.face * (60 + Math.random() * 60), 0, 0.22, 1.8, 'rgba(255,255,255,.75)', 0);
+  p.squashT = Math.max(0, p.squashT - dt);
+  p.crouchT = Math.max(0, p.crouchT - dt);
+  p.hurtT = Math.max(0, p.hurtT - dt);
+  p.sparkleT = Math.max(0, p.sparkleT - dt);
+  p.throwCd = Math.max(0, p.throwCd - dt);
+  if (p.sparkleT > 0 && Math.random() < 0.5)
+    spawnP(p.x + Math.random() * p.w, p.y + Math.random() * p.h, 0, -40, 0.45, 3, ['#ffd166','#ff5d8f','#7bf1a8','#6ec3ff'][Math.floor(Math.random() * 4)], 0);
+  /* embers */
+  if (throwQueued){
+    throwQueued = false;
+    if (p.form === 2 && p.throwCd <= 0) throwEmbers();
+  }
+  for (var ei = world.embers.length - 1; ei >= 0; ei--){
+    var em = world.embers[ei];
+    em.life -= dt;
+    em.vy += 950 * dt;
+    var wasFalling = em.vy > 0;
+    var emv = moveEntity(em, dt, false);
+    if (em.onGround && wasFalling) em.vy = -330;
+    if (emv.hitWall) em.vx = -em.vx;
+    if (Math.random() < 0.6) spawnP(em.x + 7, em.y + 7, -em.vx * 0.1, -30, 0.3, 3, '#ff9f43', 0);
+    var hit = false;
+    for (var ej = 0; ej < world.enemies.length; ej++){
+      var en = world.enemies[ej];
+      if (!en.dead && overlap(em, en, 0)){ killEnemy(en, 200, 1); hit = true; break; }
+    }
+    if (hit || em.life <= 0){ burst(em.x + 7, em.y + 7, 6, '#ff9f43', 130, 0.35, 3, 300); world.embers.splice(ei, 1); }
+  }
+  /* coins: collect + Magnet Charm drift */
+  var pcx = p.x + p.w / 2, pcy = p.y + p.h / 2;
+  world.coins.forEach(function(cn){
+    if (cn.taken) return;
+    var cx = cn.bx + cn.ox, cy = cn.by + cn.oy;
+    var dx = pcx - cx, dy = pcy - cy, d = Math.sqrt(dx * dx + dy * dy);
+    if ((owned('magnet') || owned('crystalMagnet')) && d < (owned('crystalMagnet') ? 130 : 66) && d > 1){ cn.ox += dx / d * 260 * dt; cn.oy += dy / d * 260 * dt; cx = cn.bx + cn.ox; cy = cn.by + cn.oy; d = Math.sqrt((pcx - cx) * (pcx - cx) + (pcy - cy) * (pcy - cy)); }
+    if (d < 30){ cn.taken = true; collectCoin(cx, cy); }
+  });
+  /* power-up items */
+  for (var ii = world.items.length - 1; ii >= 0; ii--){
+    var it = world.items[ii];
+    if (it.float){ /* hovers in place */ }
+    else if (it.emerge > 0){ it.emerge -= dt; it.y -= 26 * dt; }
+    else {
+      it.vy += GRAV * dt;
+      if (it.kind === 'berry' || it.kind === 'sparkle') it.vx = it.dir * (it.kind === 'sparkle' ? 95 : 60);
+      var imv = moveEntity(it, dt, false);
+      if (imv.hitWall) it.dir *= -1;
+    }
+    if (overlap(p, it, 2)){
+      SFX.power();
+      if (it.kind === 'glide'){ p.glideT = 12; popup(pcx, p.y - 8, 'FEATHER GLIDE!', '#cfe8ff'); }
+      if (it.kind === 'berry'){ if (p.form === 0){ setForm(1); popup(pcx, p.y - 8, 'BIG!', '#ffb703'); } else addScore(500, pcx, p.y); }
+      if (it.kind === 'flower'){ setForm(2); popup(pcx, p.y - 8, 'EMBER POWER!', '#ff9f43'); }
+      if (it.kind === 'sparkle'){ p.sparkleT = 8; popup(pcx, p.y - 8, 'SPARKLE!', '#ffe66d'); }
+      if (it.kind === 'shardlet'){ earnStarCoins(10); popup(pcx, p.y - 8, '+10 ⭐ SECRET SHARD!', '#ffe66d'); }
+      burst(pcx, pcy, 12, '#ffe66d', 180, 0.5, 3, 200);
+      world.items.splice(ii, 1);
+    } else if (it.y > ROWS * TILE + 60) world.items.splice(ii, 1);
+  }
+  /* enemies */
+  world.enemies.forEach(function(e){
+    if (e.dead) return;
+    if (e.x < cam.x - 260 || e.x > cam.x + VIEW_W + 320) return;
+    e.grace = Math.max(0, (e.grace || 0) - dt);
+    if (e.state === 'shell'){
+      e.timer -= dt;
+      if (e.timer <= 0){ e.state = 'walk'; e.h = 26; e.y -= 6; e.vx = e.dir * 38; }
+    } else if (e.state === 'shellmove'){
+      e.vy += GRAV * dt;
+      var smv = moveEntity(e, dt, false);
+      if (smv.hitWall){ e.dir *= -1; e.vx = e.dir * 430; }
+      world.enemies.forEach(function(o){
+        if (o !== e && !o.dead && overlap(e, o, 2)) killEnemy(o, 200, 1);
+      });
+    } else if (e.kind === 'h'){
+      e.vy += GRAV * dt;
+      if (e.onGround){
+        e.hopWait -= dt; e.vx = 0;
+        if (e.hopWait <= 0){ e.vy = -640; e.vx = e.dir * 105; e.hopWait = 0.45 + Math.random() * 0.45; }
+      }
+      var hmv = moveEntity(e, dt, false);
+      if (hmv.hitWall) e.dir *= -1;
+    } else {
+      e.vy += GRAV * dt;
+      var wmv = moveEntity(e, dt, false);
+      if (wmv.hitWall){ e.dir *= -1; }
+      e.vx = e.dir * (e.kind === 'w' ? 55 : 38);
+      if (e.onGround){
+        var aheadTx = e.dir > 0 ? Math.floor((e.x + e.w + 3) / TILE) : Math.floor((e.x - 3) / TILE);
+        var belowTy = Math.floor((e.y + e.h + 6) / TILE);
+        if (!isSolid(aheadTx, belowTy) && belowTy < ROWS) e.dir *= -1;
+      }
+    }
+    /* near-miss (feel only): brushing past a live enemy without touching
+       earns a CLOSE! tick + whoosh — once per enemy per pass */
+    if (e.state !== 'shell' && !overlap(p, e, 2) && overlap(p, e, -13) && p.hurtT <= 0 && p.sparkleT <= 0){
+      if (!e.closeCalled){ e.closeCalled = true; SFX.whoosh(); popup(pcx, p.y - 16, 'CLOSE!', '#6ec3ff'); }
+    } else if (!overlap(p, e, -26)) e.closeCalled = false;
+    /* player contact */
+    if (overlap(p, e, 5)){
+      var stomp = p.vy > 60 && (p.y + p.h) - e.y < 20;
+      if (e.state === 'shell'){
+        kickShell(e, (e.x + e.w / 2) < pcx ? -1 : 1);
+        if (stomp) bouncePlayer();
+      } else if (e.state === 'shellmove'){
+        if (stomp) stompEnemy(e);
+        else if (e.grace <= 0){ if (p.sparkleT > 0) killEnemy(e, 100, 1); else hurtPlayer(); }
+      } else if (stomp){
+        stompEnemy(e);
+      } else if (p.sparkleT > 0){
+        killEnemy(e, 100, 1);
+      } else hurtPlayer();
+    }
+  });
+  if (diedThisFrame) return;   /* died mid-enemy-loop: world/player were rebuilt by die() */
+  /* bounce springs */
+  world.springs.forEach(function(sp){
+    sp.anim = Math.max(0, sp.anim - dt);
+    if (p.vy >= 0 && p.x + p.w > sp.x && p.x < sp.x + sp.w && (p.y + p.h) > sp.y - 6 && (p.y + p.h) < sp.y + 22){
+      p.y = sp.y - p.h; p.vy = -1220; p.onGround = false; p.plat = null; p.jumpCut = true; sp.anim = 0.25;
+      SFX.spring(); burst(p.x + p.w / 2, sp.y, 6, '#7bf1a8', 130, 0.35, 3, 200);
+    }
+  });
+  /* Star Shards */
+  world.shards.forEach(function(sh){
+    if (sh.taken) return;
+    var sdx = pcx - sh.x, sdy = pcy - sh.y;
+    if (sdx * sdx + sdy * sdy < 38 * 38){
+      sh.taken = true;
+      recordShard(world.idx, sh.idx);
+      earnStarCoins(5);
+      SFX.shard();
+      doSlowMo(0.4);   /* shard moment: world runs at half speed for 0.4s */
+      popup(sh.x, sh.y - 18, 'STAR SHARD ' + shardCountOf(save.progress.shards[world.idx]|0) + '/3', '#ffe66d');
+      burst(sh.x, sh.y, 16, '#ffe66d', 220, 0.7, 4, 200);
+      burst(sh.x, sh.y, 14, '#fff7dd', 330, 0.55, 3, 60);   /* starburst rays */
+      spawnRing(sh.x, sh.y, '#ffe66d');
+      if (worldShardsComplete(world.def.world)) popup(pcx, p.y - 30, WORLD_NAMES[world.def.world] + ' trail unlocked!', '#7bf1a8');
+    }
+  });
+  /* hero trails (world shard trails + gilded premium trail) */
+  if (Math.abs(p.vx) > 40 || !p.onGround){
+    var trailCol = owned('gildedTrail') ? '#ffd166' : (worldShardsComplete(world.def.world) ? ['#7bf1a8','#6ec3ff','#ffe66d'][world.def.world] : null);
+    if (trailCol && Math.random() < 0.6) spawnP(p.x + p.w / 2, p.y + p.h - 6, -p.vx * 0.08, 24, 0.4, 3, trailCol, 0);
+  }
+  /* gate guardian */
+  var gd = world.guardian;
+  if (gd && !gd.dead){
+    if (!gd.roared && Math.abs(gd.x - p.x) < 520){ gd.roared = true; SFX.roar(); }
+    gd.hurtT = Math.max(0, gd.hurtT - dt);
+    gd.timer -= dt;
+    gd.vy += GRAV * dt;
+    if (gd.state === 'idle'){ gd.vx = approach(gd.vx, 0, 900 * dt); if (gd.timer <= 0){ gd.state = 'telegraph'; gd.timer = 0.6; gd.dir = pcx < gd.x + gd.w / 2 ? -1 : 1; } }
+    else if (gd.state === 'telegraph'){ gd.vx = 0; gd.x += Math.sin(timeNow * 40) * 0.7; if (gd.timer <= 0){ gd.state = 'charge'; gd.timer = 0.75; gd.vy = gd.onGround ? -660 : gd.vy; gd.vx = gd.dir * 305; SFX.roar(); } }
+    else if (gd.state === 'charge'){ if (gd.timer <= 0){ gd.state = 'idle'; gd.timer = 0.9; } }
+    var gmv = moveEntity(gd, dt, false);
+    if (gmv.hitWall){ gd.dir *= -1; gd.vx = gd.dir * 200; }
+    if (overlap(p, gd, 5)){
+      var gstomp = p.vy > 60 && (p.y + p.h) - gd.y < 22;
+      if (gstomp && gd.hurtT <= 0){
+        gd.hp--; gd.hurtT = 0.7; SFX.stomp(); SFX.thump(); bouncePlayer();
+        doHitStop(0.07); doShake(6, 0.28);   /* guardian hit: 4-frame stop + small decaying shake */
+        spawnRing(gd.x + gd.w / 2, gd.y + gd.h, '#ffe66d');
+        flashT = 0.07;   /* one-frame impact flash */
+        burst(gd.x + gd.w / 2, gd.y, 12, '#c8b8ff', 220, 0.5, 4, 400);
+        popup(gd.x + gd.w / 2, gd.y - 14, gd.hp > 0 ? ('Guardian ' + gd.hp + ' left!') : 'GUARDIAN DOWN!', '#ffe66d');
+        if (gd.hp <= 0){ gd.dead = true; earnStarCoins(25); addScore(1000, gd.x + gd.w / 2, gd.y); SFX.fanfare(); doHitStop(0.09); doShake(7, 0.3); burst(gd.x + gd.w / 2, gd.y + 26, 26, '#ffd166', 300, 0.9, 4, 400); }
+      } else if (p.sparkleT > 0){ /* sparkle does not hurt the guardian — stomps only */ }
+      else if (gd.hurtT <= 0.3) hurtPlayer();
+    }
+  }
+  /* gate + pit */
+  world.gateMsgT = Math.max(0, (world.gateMsgT || 0) - dt);
+  if (world.gateTx >= 0 && p.x + p.w > world.gateTx * TILE + 12 && p.x < world.gateTx * TILE + 34){
+    if (world.guardian && !world.guardian.dead){
+      if (world.gateMsgT <= 0){ popup(world.gateTx * TILE + 20, 300, 'The guardian blocks the gate — stomp it 3×!', '#ff5d8f'); world.gateMsgT = 2.5; }
+      p.x = world.gateTx * TILE - p.w - 14;
+    } else if (!world.goalStarted){ startGoalRitual(); }
+  }
+  if (diedThisFrame) return;   /* died to the guardian: world/player were rebuilt by die() */
+  if (p.y > ROWS * TILE + 60) die();
+  if (diedThisFrame) return;   /* fell in a pit: respawned — stale refs end here */
+  /* camera: smooth follow with look-ahead in the movement direction, so the
+     landing zone is always in view (levels are one screen tall) */
+  var target = Math.max(0, Math.min(p.x + p.w / 2 - VIEW_W / 2 + p.face * VIEW_W * 0.17 + p.vx * 0.11, world.w * TILE - VIEW_W));
+  cam.x += (target - cam.x) * Math.min(1, dt * 6);
+  /* vertical camera (see camYTarget): follow in short views, rest low in
+     tall ones — either way the corner controls stay off the action */
+  cam.y += (camYTarget(p.y + p.h / 2) - cam.y) * Math.min(1, dt * 6);
+}
+
+/* ============================================================================
+   RENDER — everything code-drawn on canvas
+   ============================================================================ */
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawStar(cx, cy, r, color){
+  ctx.fillStyle = color; ctx.beginPath();
+  for (var i = 0; i < 10; i++){
+    var ang = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r;
+    var px = cx + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+}
+/* ============================================================================
+   GFX PASS — pre-rendered art (60fps-friendly): tile sprites and 3 parallax
+   layers are baked to offscreen canvases once per level in buildLevelArt();
+   the per-frame draw is plain drawImage blits. Ambient motes are a fixed
+   pool of 42, positioned from timeNow (no per-frame allocation).
+   ============================================================================ */
+function gfxRand(seed){ var s = (seed >>> 0) || 1; return function(){ s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function hexRgb(hex){ return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; }
+function hexMix(a, b, t){ var A = hexRgb(a), B = hexRgb(b); return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * t) + ',' + Math.round(A[1] + (B[1] - A[1]) * t) + ',' + Math.round(A[2] + (B[2] - A[2]) * t) + ')'; }
+function hexShade(hex, f){ var A = hexRgb(hex); return 'rgb(' + Math.min(255, Math.round(A[0] * f)) + ',' + Math.min(255, Math.round(A[1] * f)) + ',' + Math.min(255, Math.round(A[2] * f)) + ')'; }
+function makeCanvas(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function rrOn(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+var tileSprites = null, bgArt = null, motes = [], decorArt = [];
+var fadeStartT = -9, fadeWorld = -1;   /* graceful fade when the world changes */
+function buildLevelArt(idx){
+  var L = LEVELS[idx], w = L.world || 0;
+  var R = gfxRand(4000 + idx * 613);
+  var dirt = L.dirt || '#5a4632';
+  var surf = ['#57a639', '#517fa3', '#e8f4ff'][w];
+  var surfHi = ['#8fe063', '#8fe3ff', '#ffffff'][w];
+  function bodyBase(g){
+    g.fillStyle = dirt; g.fillRect(0, 0, TILE, TILE);
+    g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, TILE, 5);
+    g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0, TILE - 6, TILE, 6);
+    for (var i = 0; i < 7; i++){
+      g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.08)';
+      var s = 2 + R() * 4;
+      g.fillRect(R() * (TILE - 6), R() * (TILE - 6), s, s * 0.7);
+    }
+    /* dirt strata: two soft horizontal bands so the body reads as layered
+       earth/stone, not a flat fill */
+    g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, 13 + (R() * 6 | 0), TILE, 3);
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 26 + (R() * 6 | 0), TILE, 3);
+    if (w === 0){ g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1.5; for (var r2 = 0; r2 < 2; r2++){ var rx = 6 + R() * 28; g.beginPath(); g.moveTo(rx, 4); g.quadraticCurveTo(rx + 3, 14, rx - 2, 24 + R() * 10); g.stroke(); } }
+    if (w === 1){ for (var c2 = 0; c2 < 3; c2++){ g.save(); g.translate(6 + R() * 28, 8 + R() * 24); g.rotate(0.78); g.fillStyle = 'rgba(140,225,255,.5)'; g.fillRect(-3.4, -1.2, 6.8, 2.4); g.restore(); } }
+    if (w === 2){ g.fillStyle = 'rgba(255,255,255,.22)'; for (var s2 = 0; s2 < 4; s2++){ g.beginPath(); g.arc(4 + R() * 32, 4 + R() * 32, 1.3, 0, 7); g.fill(); } }
+  }
+  function surfBand(g){
+    var gr = g.createLinearGradient(0, 0, 0, 15);
+    gr.addColorStop(0, surfHi); gr.addColorStop(0.4, surf); gr.addColorStop(1, hexShade(surf, 0.7));
+    g.fillStyle = gr; g.fillRect(0, 0, TILE, 14);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, TILE, 2);
+    if (w === 0){ g.strokeStyle = hexShade(surf, 0.72); g.lineWidth = 1.6; for (var b = 0; b < 6; b++){ var bx = 3 + R() * 34; g.beginPath(); g.moveTo(bx, 13); g.quadraticCurveTo(bx + 1, 17, bx + 2, 19 + R() * 4); g.stroke(); }
+      /* filled grass lip: little turf points hanging over the edge */
+      g.fillStyle = hexShade(surf, 0.55);
+      for (var lip = 0; lip < 4; lip++){ var lx = 4 + R() * 32; g.beginPath(); g.moveTo(lx, 14); g.lineTo(lx + 4, 14); g.lineTo(lx + 2, 19 + R() * 5); g.closePath(); g.fill(); } }
+    if (w === 1){ for (var k = 0; k < 3; k++){ var kx = 5 + R() * 30; g.fillStyle = 'rgba(170,238,255,.9)'; g.beginPath(); g.moveTo(kx, 13); g.lineTo(kx + 3, 4 + R() * 3); g.lineTo(kx + 6, 13); g.closePath(); g.fill(); } }
+    if (w === 2){ g.fillStyle = 'rgba(255,255,255,.55)'; for (var d = 0; d < 4; d++){ g.beginPath(); g.ellipse(5 + R() * 30, 12, 4 + R() * 4, 2, 0, 0, 7); g.fill(); } }
+  }
+  var bodies = [], tops = [];
+  for (var v = 0; v < 3; v++){
+    var bc = makeCanvas(TILE, TILE), bg2 = bc.getContext('2d'); bodyBase(bg2); bodies.push(bc);
+    var tc = makeCanvas(TILE, TILE), tg = tc.getContext('2d'); bodyBase(tg); surfBand(tg); tops.push(tc);
+  }
+  /* ledge sprite per world: meadow plank / cavern crystal slab / summit snowy stone */
+  var ledge = makeCanvas(TILE, TILE), lg = ledge.getContext('2d');
+  if (w === 0){
+    lg.fillStyle = '#8a5a2b'; lg.fillRect(3, 10, 5, 30); lg.fillRect(32, 10, 5, 30);
+    var lgr = lg.createLinearGradient(0, 0, 0, 14); lgr.addColorStop(0, '#e0aa63'); lgr.addColorStop(1, '#a9743f');
+    lg.fillStyle = lgr; rrOn(lg, 0, 0, TILE, 14, 5); lg.fill();
+    lg.strokeStyle = 'rgba(90,50,15,.35)'; lg.lineWidth = 1;
+    for (var gl2 = 0; gl2 < 3; gl2++){ lg.beginPath(); lg.moveTo(3, 4 + gl2 * 3.4); lg.bezierCurveTo(14, 3 + gl2 * 3.4, 26, 5 + gl2 * 3.4, 37, 4 + gl2 * 3.4); lg.stroke(); }
+    lg.fillStyle = 'rgba(60,30,5,.6)'; [[7, 7], [33, 7]].forEach(function(d){ lg.beginPath(); lg.arc(d[0], d[1], 1.6, 0, 7); lg.fill(); });
+  } else if (w === 1){
+    var cgr = lg.createLinearGradient(0, 0, 0, 16); cgr.addColorStop(0, '#9fd8ef'); cgr.addColorStop(0.5, '#5f93b8'); cgr.addColorStop(1, '#3c6488');
+    lg.fillStyle = cgr; rrOn(lg, 1, 2, TILE - 2, 13, 5); lg.fill();
+    lg.strokeStyle = 'rgba(230,250,255,.5)'; lg.lineWidth = 1; lg.beginPath(); lg.moveTo(6, 12); lg.lineTo(16, 4); lg.lineTo(26, 12); lg.moveTo(16, 4); lg.lineTo(22, 12); lg.stroke();
+    lg.fillStyle = 'rgba(190,240,255,.8)'; lg.fillRect(4, 15, TILE - 8, 2);
+  } else {
+    var sgr = lg.createLinearGradient(0, 0, 0, 16); sgr.addColorStop(0, '#aebdd2'); sgr.addColorStop(1, '#66788f');
+    lg.fillStyle = sgr; rrOn(lg, 1, 3, TILE - 2, 12, 4); lg.fill();
+    lg.fillStyle = '#f4faff'; rrOn(lg, 1, 1, TILE - 2, 6, 4); lg.fill();
+    lg.strokeStyle = 'rgba(30,40,60,.35)'; lg.beginPath(); lg.moveTo(13, 8); lg.lineTo(13, 15); lg.moveTo(27, 8); lg.lineTo(27, 15); lg.stroke();
+  }
+  /* brick sprite per world tint */
+  var brick = makeCanvas(TILE, TILE), kg = brick.getContext('2d');
+  var bcol = ['#c96f3f', '#7d5ba6', '#5f718f'][w];
+  var bgr = kg.createLinearGradient(0, 0, 0, TILE); bgr.addColorStop(0, hexShade(bcol, 1.18)); bgr.addColorStop(1, hexShade(bcol, 0.8));
+  kg.fillStyle = bgr; rrOn(kg, 1, 1, TILE - 2, TILE - 2, 4); kg.fill();
+  kg.strokeStyle = 'rgba(20,10,5,.45)'; kg.lineWidth = 2;
+  kg.beginPath(); kg.moveTo(0, 13); kg.lineTo(TILE, 13); kg.moveTo(0, 27); kg.lineTo(TILE, 27);
+  kg.moveTo(20, 0); kg.lineTo(20, 13); kg.moveTo(10, 13); kg.lineTo(10, 27); kg.moveTo(30, 13); kg.lineTo(30, 27); kg.moveTo(20, 27); kg.lineTo(20, TILE); kg.stroke();
+  kg.fillStyle = 'rgba(255,255,255,.14)'; kg.fillRect(3, 3, TILE - 6, 3);
+  /* log sprites (plain + ringed top) */
+  function logBase(g){
+    var ogr = g.createLinearGradient(0, 0, 0, TILE); ogr.addColorStop(0, '#9c6b35'); ogr.addColorStop(1, '#6f4520');
+    g.fillStyle = ogr; g.fillRect(0, 0, TILE, TILE);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(9, 0, 4, TILE); g.fillRect(27, 0, 4, TILE);
+    g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, 0, TILE, 4);
+  }
+  var log = makeCanvas(TILE, TILE); logBase(log.getContext('2d'));
+  var logTop = makeCanvas(TILE, TILE), ltg = logTop.getContext('2d'); logBase(ltg);
+  ltg.fillStyle = '#d9b078'; ltg.beginPath(); ltg.ellipse(20, 4, 19, 6, 0, 0, 7); ltg.fill();
+  ltg.strokeStyle = '#a9743f'; ltg.beginPath(); ltg.ellipse(20, 4, 10, 3, 0, 0, 7); ltg.stroke();
+  /* used-block sprite */
+  var used = makeCanvas(TILE, TILE), ug = used.getContext('2d');
+  var ugr = ug.createLinearGradient(0, 0, 0, TILE); ugr.addColorStop(0, '#9a7c58'); ugr.addColorStop(1, '#6e5638');
+  ug.fillStyle = ugr; rrOn(ug, 2, 2, TILE - 4, TILE - 4, 8); ug.fill();
+  ug.fillStyle = 'rgba(0,0,0,.3)';
+  [[9, 9], [31, 9], [9, 31], [31, 31]].forEach(function(d){ ug.beginPath(); ug.arc(d[0], d[1], 2.4, 0, 7); ug.fill(); });
+  ug.fillStyle = 'rgba(255,255,255,.10)'; ug.fillRect(5, 4, TILE - 10, 3);
+  /* soft gold glow sprite for Glow Blocks */
+  var glow = makeCanvas(64, 64), gg = glow.getContext('2d');
+  var rg = gg.createRadialGradient(32, 32, 4, 32, 32, 31);
+  rg.addColorStop(0, 'rgba(255,209,102,.55)'); rg.addColorStop(1, 'rgba(255,209,102,0)');
+  gg.fillStyle = rg; gg.fillRect(0, 0, 64, 64);
+  tileSprites = { bodies:bodies, tops:tops, ledge:ledge, brick:brick, log:log, logTop:logTop, used:used, glow:glow };
+  /* ground-top DECOR (fine detail pass): flowers and grass tufts in the
+     meadow, crystal buds in the cavern, snow tufts and mini pines on the
+     summit — seeded per level, placed on real ground tops from the level
+     rows, drawn in world space each frame (cheap shapes, no sprites). */
+  var DR = gfxRand(777 + idx * 37);
+  decorArt = [];
+  for (var dty = 1; dty < ROWS; dty++) for (var dtx = 0; dtx < L.rows[0].length; dtx++){
+    var dc0 = L.rows[dty][dtx], da0 = L.rows[dty - 1][dtx];
+    if ((dc0 === '#' || dc0 === 'L') && da0 === '.' && DR() < 0.34)
+      decorArt.push({ x:dtx * TILE, y:dty * TILE, k: DR() });
+  }
+
+  /* ---- parallax layers (1600px wide, wrapped) ---- */
+  var BW = 1600, R2 = gfxRand(9000 + idx * 131);
+  function layerC(fn){ var c = makeCanvas(BW, WORLD_H), g = c.getContext('2d'); fn(g); return c; }   /* layers are painted for the fixed 480-tall world, whatever the live view size is */
+  var sky0 = L.sky[0], sky1 = L.sky[1];
+  var far = layerC(function(g){
+    if (w === 0){
+      var sg = g.createRadialGradient(1150, 105, 8, 1150, 105, 120);
+      sg.addColorStop(0, 'rgba(255,244,196,.85)'); sg.addColorStop(0.25, 'rgba(255,244,196,.35)'); sg.addColorStop(1, 'rgba(255,244,196,0)');
+      g.fillStyle = sg; g.fillRect(1020, 0, 260, 240);
+      g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(1150, 105, 34, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.45)';
+      for (var c = 0; c < 9; c++){ var cx = R2() * BW, cy = 36 + R2() * 90; g.beginPath(); g.ellipse(cx, cy, 44 + R2() * 30, 13, 0, 0, 7); g.ellipse(cx + 30, cy + 4, 30, 10, 0, 0, 7); g.fill(); }
+      g.fillStyle = hexMix(sky0, sky1, 0.5);
+      for (var h = 0; h < 7; h++){ g.beginPath(); g.ellipse(h * 250 + R2() * 60, 505, 210 + R2() * 60, 130, 0, Math.PI, 0); g.fill(); }
+    } else if (w === 1){
+      g.fillStyle = hexMix(sky0, '#000000', 0.35);
+      g.beginPath(); g.moveTo(0, 0);
+      for (var x = 0; x <= BW; x += 80){ g.lineTo(x + 40, 26 + R2() * 66); g.lineTo(x + 80, 0); }
+      g.lineTo(BW, 0); g.closePath(); g.fill();
+      for (var k = 0; k < 12; k++){
+        var kx = R2() * BW, kh = 90 + R2() * 150, kw = 22 + R2() * 26;
+        g.fillStyle = 'rgba(127,231,255,.16)';
+        g.beginPath(); g.moveTo(kx, 480); g.lineTo(kx + kw / 2, 480 - kh); g.lineTo(kx + kw, 480); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(190,245,255,.28)'; g.fillRect(kx + kw / 2 - 1.5, 480 - kh, 3, kh);
+      }
+    } else {
+      g.fillStyle = '#ffffff';
+      for (var s = 0; s < 110; s++){ g.globalAlpha = 0.25 + R2() * 0.6; g.fillRect(R2() * BW, R2() * 260, 2, 2); }
+      g.globalAlpha = 1;
+      var mg = g.createRadialGradient(320, 88, 6, 320, 88, 95);
+      mg.addColorStop(0, 'rgba(240,248,255,.8)'); mg.addColorStop(0.3, 'rgba(240,248,255,.25)'); mg.addColorStop(1, 'rgba(240,248,255,0)');
+      g.fillStyle = mg; g.fillRect(215, 0, 210, 200);
+      g.fillStyle = '#eef6ff'; g.beginPath(); g.arc(320, 88, 27, 0, 7); g.fill();
+      g.fillStyle = 'rgba(190,205,230,.5)'; g.beginPath(); g.arc(310, 80, 6, 0, 7); g.arc(330, 98, 4, 0, 7); g.fill();
+      g.fillStyle = hexMix(sky0, sky1, 0.45);
+      g.beginPath(); g.moveTo(0, 480);
+      var px = 0;
+      while (px < BW){ var pw = 130 + R2() * 130, ph = 200 + R2() * 130; g.lineTo(px + pw / 2, 480 - ph); g.lineTo(px + pw, 480); px += pw; }
+      g.lineTo(BW, 480); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      px = 0;
+      while (px < BW){ var pw2 = 130 + ((px * 37) % 130), ph2 = 200 + ((px * 53) % 130); g.beginPath(); g.moveTo(px + pw2 / 2 - 13, 480 - ph2 + 24); g.lineTo(px + pw2 / 2, 480 - ph2); g.lineTo(px + pw2 / 2 + 13, 480 - ph2 + 24); g.closePath(); g.fill(); px += pw2; }
+    }
+  });
+  var mid = layerC(function(g){
+    if (w === 0){
+      g.fillStyle = hexMix('#1d4023', sky0, 0.25);
+      for (var x = 20; x < BW; x += 90 + R2() * 70){
+        var th = 60 + R2() * 46;
+        g.fillRect(x + 12, 480 - th * 0.45, 7, th * 0.45);
+        g.beginPath(); g.arc(x + 15, 480 - th * 0.62, th * 0.34, 0, 7); g.arc(x - 4, 480 - th * 0.5, th * 0.24, 0, 7); g.arc(x + 34, 480 - th * 0.5, th * 0.24, 0, 7); g.fill();
+      }
+      g.fillRect(0, 470, BW, 10);
+    } else if (w === 1){
+      for (var k = 0; k < 16; k++){
+        var kx = R2() * BW, kh = 60 + R2() * 130, kw = 18 + R2() * 30;
+        g.fillStyle = hexMix(sky1, '#8fe3ff', 0.30);
+        g.beginPath(); g.moveTo(kx, 480); g.lineTo(kx + kw / 2, 480 - kh); g.lineTo(kx + kw, 480); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(230,250,255,.55)';
+        g.beginPath(); g.moveTo(kx + kw / 2, 480 - kh); g.lineTo(kx + kw * 0.72, 480 - kh * 0.45); g.lineTo(kx + kw / 2, 480 - kh * 0.4); g.closePath(); g.fill();
+      }
+    } else {
+      g.fillStyle = hexMix(sky0, '#000000', 0.30);
+      g.beginPath(); g.moveTo(0, 480);
+      var px = 0;
+      while (px < BW){ var pw = 170 + R2() * 150, ph = 110 + R2() * 90; g.lineTo(px + pw / 2, 480 - ph); g.lineTo(px + pw, 480); px += pw; }
+      g.lineTo(BW, 480); g.closePath(); g.fill();
+      g.fillStyle = hexMix(sky0, '#000000', 0.45);
+      for (var t = 30; t < BW; t += 110 + R2() * 80){
+        g.beginPath(); g.moveTo(t, 480); g.lineTo(t + 13, 408); g.lineTo(t + 26, 480); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(t + 4, 442); g.lineTo(t + 13, 408); g.lineTo(t + 22, 442); g.closePath(); g.fill();
+      }
+    }
+  });
+  var near = layerC(function(g){
+    if (w === 0){
+      for (var i = 0; i < 130; i++){
+        var gx = R2() * BW;
+        g.strokeStyle = 'rgba(12,32,14,.5)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(gx, 480); g.quadraticCurveTo(gx + 2, 466, gx + 4 + R2() * 4, 458 + R2() * 8); g.stroke();
+        if (R2() < 0.16){ g.fillStyle = ['#ff8fb2', '#ffd166', '#ffffff'][Math.floor(R2() * 3)]; g.beginPath(); g.arc(gx + 6, 462 + R2() * 10, 2.2, 0, 7); g.fill(); }
+      }
+    } else if (w === 1){
+      for (var k = 0; k < 26; k++){
+        var kx = R2() * BW, kh = 14 + R2() * 34, kw = 7 + R2() * 9;
+        g.fillStyle = 'rgba(110,200,240,.4)';
+        g.beginPath(); g.moveTo(kx, 480); g.lineTo(kx + kw / 2, 480 - kh); g.lineTo(kx + kw, 480); g.closePath(); g.fill();
+      }
+      g.fillStyle = 'rgba(6,10,26,.35)'; g.fillRect(0, 472, BW, 8);
+    } else {
+      g.fillStyle = 'rgba(240,248,255,.30)';
+      for (var d = 0; d < 12; d++){ g.beginPath(); g.ellipse(R2() * BW, 474, 50 + R2() * 60, 9, 0, 0, 7); g.fill(); }
+      g.fillStyle = hexMix(sky0, '#000000', 0.55);
+      for (var t = 60; t < BW; t += 260 + R2() * 160){
+        g.beginPath(); g.moveTo(t, 480); g.lineTo(t + 20, 372); g.lineTo(t + 40, 480); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(t + 7, 424); g.lineTo(t + 20, 372); g.lineTo(t + 33, 424); g.closePath(); g.fill();
+      }
+    }
+  });
+  /* painterly wash (Gris-informed): one deliberate tint per world over the
+     whole frame + a soft vignette, baked once so the frame cost is one blit */
+  var wash = makeCanvas(960, 480), wg2 = wash.getContext('2d');   /* baked at the classic frame size; draw() stretches it to the live view */
+  var tint = ['rgba(255,176,92,', 'rgba(64,180,220,', 'rgba(150,140,255,'][w];
+  var wgr = wg2.createLinearGradient(0, 0, 0, 480);
+  wgr.addColorStop(0, tint + '0.10)'); wgr.addColorStop(0.55, tint + '0.03)'); wgr.addColorStop(1, 'rgba(8,6,20,0.12)');
+  wg2.fillStyle = wgr; wg2.fillRect(0, 0, 960, 480);
+  var vgr = wg2.createRadialGradient(480, 240, 480 * 0.42, 480, 240, 480 * 0.95);
+  vgr.addColorStop(0, 'rgba(5,4,16,0)'); vgr.addColorStop(1, 'rgba(5,4,16,0.20)');
+  wg2.fillStyle = vgr; wg2.fillRect(0, 0, 960, 480);
+  bgArt = { far:far, mid:mid, near:near, wash:wash };
+
+  /* ambient motes: fireflies (meadow) / rising crystal dust (cavern) / drifting star-snow (summit) */
+  motes = [];
+  var R3 = gfxRand(555 + w * 99);
+  for (var i = 0; i < 42; i++) motes.push({ x:R3() * VIEW_W, y:R3() * VIEW_H, s:1 + R3() * 2.2, ph:R3() * 6.28, sp:4 + R3() * 10 });
+}
+function blitBg(c, f){
+  var wdt = c.width;
+  var off = -((cam.x * f) % wdt); if (off > 0) off -= wdt;
+  var y = Math.round(-cam.y * f);   /* layers drift vertically at their own parallax rate too */
+  for (var x = off; x < VIEW_W; x += wdt) ctx.drawImage(c, Math.round(x), y);
+}
+function drawMotes(){
+  if (!motes.length || !world) return;
+  var w = world.def.world || 0;
+  var col = w === 0 ? '255,216,130' : (w === 1 ? '150,230,255' : '255,255,255');
+  for (var i = 0; i < motes.length; i++){
+    var m = motes[i], mx, my;
+    if (w === 1){ mx = m.x + Math.sin(timeNow * 0.5 + m.ph) * 12; my = ((m.y - timeNow * m.sp) % VIEW_H + VIEW_H) % VIEW_H; }
+    else { mx = ((m.x + timeNow * m.sp) % (VIEW_W + 30)) - 15; my = m.y + Math.sin(timeNow * 0.6 + m.ph) * 12; }
+    var tw = 0.25 + 0.55 * Math.abs(Math.sin(timeNow * 1.2 + m.ph));
+    ctx.fillStyle = 'rgba(' + col + ',' + (tw * 0.8).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(mx, my, m.s, 0, 7); ctx.fill();
+    if (w === 0){ ctx.fillStyle = 'rgba(' + col + ',' + (tw * 0.16).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(mx, my, m.s * 3.2, 0, 7); ctx.fill(); }
+  }
+}
+function drawBackground(){
+  var L = world.def;
+  var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  if (bgArt){ blitBg(bgArt.far, 0.15); blitBg(bgArt.mid, 0.38); blitBg(bgArt.near, 0.65); }
+  drawMotes();
+}
+function bumpDy(tx, ty){
+  var t = world.bumps[tx + ',' + ty];
+  if (!t) return 0;
+  return -Math.sin(Math.min(t / 0.2, 1) * Math.PI) * 9;
+}
+function drawTile(c, x, y, tx, ty){
+  var dy = bumpDy(tx, ty);
+  y += dy;
+  var v = (tx * 31 + ty * 17) % 3; if (v < 0) v += 3;
+  if (c === '#'){
+    if (tileSprites){ ctx.drawImage(!isSolid(tx, ty - 1) ? tileSprites.tops[v] : tileSprites.bodies[v], x, y); }
+    else { ctx.fillStyle = world.def.dirt; ctx.fillRect(x, y, TILE, TILE); }
+  } else if (c === '='){
+    if (tileSprites){ ctx.drawImage(tileSprites.ledge, x, y); }
+    else {
+      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + 3, y + 10, 5, 30); ctx.fillRect(x + 32, y + 10, 5, 30);
+      ctx.fillStyle = '#a9743f'; rr(x, y, TILE, 14, 5); ctx.fill();
+      ctx.fillStyle = '#d9a05b'; ctx.fillRect(x, y, TILE, 5);
+    }
+  } else if (c === 'L'){
+    if (tileSprites){ ctx.drawImage(!isSolid(tx, ty - 1) ? tileSprites.logTop : tileSprites.log, x, y); }
+    else { ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x, y, TILE, TILE); }
+  } else if (c === 'B'){
+    if (tileSprites){ ctx.drawImage(tileSprites.brick, x, y); }
+    else { ctx.fillStyle = '#c96f3f'; rr(x + 1, y + 1, TILE - 2, TILE - 2, 4); ctx.fill(); }
+  } else if (c === '?' || c === '!' || c === '*' || c === 'V'){
+    var pulse = 0.75 + 0.25 * Math.sin(timeNow * 4 + tx);
+    if (tileSprites){ ctx.globalAlpha = 0.30 + 0.30 * pulse; ctx.drawImage(tileSprites.glow, x - 12, y - 12, 64, 64); ctx.globalAlpha = 1; }
+    var bg2 = ctx.createLinearGradient(x, y, x, y + TILE);
+    bg2.addColorStop(0, '#f7bc2a'); bg2.addColorStop(1, '#d18f06');
+    ctx.fillStyle = bg2; rr(x + 2, y + 2, TILE - 4, TILE - 4, 8); ctx.fill();
+    ctx.fillStyle = '#ffd166'; rr(x + 5, y + 5, TILE - 10, TILE - 10, 6); ctx.fill();
+    /* shimmer sweep across the Glow Block face */
+    var sw = ((timeNow * 55 + tx * 29) % 130) - 45;
+    ctx.save(); rr(x + 2, y + 2, TILE - 4, TILE - 4, 8); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.28)';
+    ctx.beginPath(); ctx.moveTo(x + sw, y + TILE); ctx.lineTo(x + sw + 12, y); ctx.lineTo(x + sw + 24, y); ctx.lineTo(x + sw + 12, y + TILE); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = '#fff7dd'; ctx.font = '800 22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (c === '?') ctx.fillText('?', x + 20, y + 21);
+    else if (c === '!') ctx.fillText('!', x + 20, y + 21);
+    else if (c === 'V'){
+      ctx.fillStyle = '#2f9e44';
+      ctx.beginPath(); ctx.ellipse(x + 20, y + 21, 7.5, 4.6, -0.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x + 14.5, y + 25); ctx.quadraticCurveTo(x + 20, y + 16, x + 25.5, y + 15); ctx.stroke();
+    }
+    else drawStar(x + 20, y + 20, 10, '#fff7dd');
+    ctx.globalAlpha = 1;
+  } else if (c === 'u'){
+    if (tileSprites){ ctx.drawImage(tileSprites.used, x, y); }
+    else {
+      ctx.fillStyle = '#8a6d4f'; rr(x + 2, y + 2, TILE - 4, TILE - 4, 8); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      [[9,9],[31,9],[9,31],[31,31]].forEach(function(d){ ctx.beginPath(); ctx.arc(x + d[0], y + d[1], 2.4, 0, 7); ctx.fill(); });
+    }
+  }
+}
+function drawDecor(d, x, topY){
+  var w = world.def.world || 0, cx = x + 20, sway = Math.sin(timeNow * 2 + d.x * 0.07) * 1.5;
+  if (w === 0){
+    if (d.k < 0.45){   /* flower on a curved stem */
+      ctx.strokeStyle = '#2f7a33'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, topY); ctx.quadraticCurveTo(cx + sway, topY - 7, cx + sway * 1.6, topY - 12); ctx.stroke();
+      ctx.fillStyle = ['#ff8fb2', '#ffd166', '#ffffff'][Math.floor(d.k * 20) % 3];
+      for (var pI = 0; pI < 5; pI++){ var pa = pI * 1.256 + d.k * 9; ctx.beginPath(); ctx.arc(cx + sway * 1.6 + Math.cos(pa) * 3.4, topY - 13 + Math.sin(pa) * 3.4, 2.6, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(cx + sway * 1.6, topY - 13, 2, 0, 7); ctx.fill();
+    } else {          /* grass tuft */
+      ctx.strokeStyle = '#3f9142'; ctx.lineWidth = 2;
+      for (var gI = -2; gI <= 2; gI++){ ctx.beginPath(); ctx.moveTo(cx + gI * 3, topY); ctx.quadraticCurveTo(cx + gI * 3 + sway, topY - 6, cx + gI * 4 + sway * 1.5, topY - 9 - Math.abs(gI)); ctx.stroke(); }
+    }
+  } else if (w === 1){   /* crystal buds */
+    ctx.fillStyle = 'rgba(127,231,255,.75)';
+    ctx.beginPath(); ctx.moveTo(cx - 5, topY); ctx.lineTo(cx - 1, topY - 12 - d.k * 6); ctx.lineTo(cx + 3, topY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(190,245,255,.9)';
+    ctx.beginPath(); ctx.moveTo(cx + 3, topY); ctx.lineTo(cx + 6, topY - 8 - d.k * 4); ctx.lineTo(cx + 9, topY); ctx.closePath(); ctx.fill();
+  } else {
+    if (d.k < 0.5){   /* mini snow pine */
+      ctx.fillStyle = '#5a4632'; ctx.fillRect(cx - 1.5, topY - 4, 3, 4);
+      ctx.fillStyle = '#dcebf7';
+      ctx.beginPath(); ctx.moveTo(cx - 8, topY - 3); ctx.lineTo(cx, topY - 16); ctx.lineTo(cx + 8, topY - 3); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx - 6, topY - 9); ctx.lineTo(cx, topY - 20); ctx.lineTo(cx + 6, topY - 9); ctx.closePath(); ctx.fill();
+    } else {          /* snow tuft */
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.ellipse(cx - 4, topY - 2, 6, 2.6, 0, 0, 7); ctx.ellipse(cx + 4, topY - 2, 5, 2.2, 0, 0, 7); ctx.fill();
+    }
+  }
+}
+
+function drawGate(){
+  /* THE GOAL BANNER: a tall pole with Nova's star banner on a dressed
+     stone base at the level's end — unmistakable from a screen away.
+     During the clear ritual the banner slides down the pole. */
+  if (world.guardian && !world.guardian.dead){
+    var bx = world.gateTx * TILE - cam.x - 6;
+    ctx.fillStyle = 'rgba(239,71,111,.35)'; ctx.fillRect(bx, 240, 8, 200);
+    ctx.fillStyle = '#ef476f'; ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔒', bx + 4, 232);
+  }
+  var gx = world.gateTx * TILE + 17 - cam.x;
+  if (gx < -70 || gx > VIEW_W + 70) return;
+  var groundY = 10 * TILE;
+  /* soft contact shadow + stepped stone base with gold trim */
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(gx, groundY + 44, 46, 8, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#8d99ae'; rr(gx - 40, groundY + 30, 80, 12, 3); ctx.fill();
+  ctx.fillStyle = '#aeb9cc'; rr(gx - 32, groundY + 20, 64, 12, 3); ctx.fill();
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(gx - 32, groundY + 20, 64, 3);
+  /* pole with a light edge */
+  ctx.fillStyle = '#9aa3b2'; ctx.fillRect(gx - 3, 66, 6, groundY + 20 - 66);
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(gx - 3, 66, 2, groundY + 20 - 66);
+  /* banner cloth — slides down during the goal ritual */
+  var slide = 0;
+  if (world.goalStartT >= 0) slide = Math.min(1, Math.max(0, (timeNow - world.goalStartT) / 0.85));
+  var bannerY = 74 + slide * (groundY + 20 - 74 - 32);
+  ctx.fillStyle = '#e63946'; rr(gx + 3, bannerY, 34, 30, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(gx + 3, bannerY, 34, 5);
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(gx + 3, bannerY + 26, 34, 4);
+  drawStar(gx + 20, bannerY + 14, 8, '#ffe66d');
+  /* finial star on top, gentle twinkle */
+  var tw = 1 + 0.12 * Math.sin(timeNow * 3);
+  ctx.save(); ctx.translate(gx, 52); ctx.scale(tw, tw); drawStar(0, 0, 15, '#ffd166'); drawStar(0, 0, 7, '#fff7dd'); ctx.restore();
+}
+var NOVA_DRAW = 1.72;   /* SIZE PASS (render-only): Nova is DRAWN 1.72x her
+   26x30 hitbox, feet-anchored — a generous-hitbox hero. Combined with the
+   ~6-tiles-across portrait view she stands ~84 CSS px on a 390x844 phone
+   (~10% of screen height). Physics, collision and LEVELS never see this. */
+function drawPlayer(){
+  var p = player;
+  var cx = p.x + p.w / 2 - cam.x, feet = p.y + p.h;
+  /* soft contact shadow (visual only) */
+  ctx.fillStyle = 'rgba(10,10,25,.26)';
+  ctx.beginPath(); ctx.ellipse(cx, feet + 3, p.w * 0.55, 4.5, 0, 0, 7); ctx.fill();
+  var sx = 1, sy = 1;
+  if (p.crouchT > 0){ sy = 0.84; sx = 1.16; }   /* anticipation crouch on launch */
+  else if (p.squashT > 0){ var sa = p.squashAmt || 0.7; sy = 1 - 0.26 * sa; sx = 1 + 0.22 * sa; }   /* land squash scaled by fall speed */
+  else if (!p.onGround){ var st = Math.min(Math.abs(p.vy) / 4200, 0.13); sy = 1 + st; sx = 1 - st; }
+  ctx.save();
+  ctx.translate(cx, feet);
+  ctx.scale(p.face * sx * (p.w / 26) * NOVA_DRAW, sy * (p.h / 30) * NOVA_DRAW);
+  if (p.hurtT > 0 && Math.floor(timeNow * 12) % 2 === 0) ctx.globalAlpha = 0.35;
+  var shirt = p.form === 2 ? '#ff9f43' : '#e63946';
+  var shirtD = p.form === 2 ? '#c96a12' : '#a81624';
+  var walk = (p.onGround && Math.abs(p.vx) > 20) ? Math.sin(timeNow * 16) * 2 : 0;
+  /* shoes with a lighter toe cap */
+  ctx.fillStyle = '#4a2c14';
+  ctx.fillRect(-11, -4 + Math.max(0, walk), 8, 4); ctx.fillRect(3, -4 + Math.max(0, -walk), 8, 4);
+  ctx.fillStyle = '#8a5a2b';
+  ctx.fillRect(-11, -4 + Math.max(0, walk), 8, 1.6); ctx.fillRect(3, -4 + Math.max(0, -walk), 8, 1.6);
+  /* pants: vertical gradient + shaded trailing side */
+  var pg = ctx.createLinearGradient(0, -14, 0, -3);
+  pg.addColorStop(0, '#4a7de0'); pg.addColorStop(1, '#2c4f9e');
+  ctx.fillStyle = pg; ctx.fillRect(-9, -14, 18, 11);
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(3, -14, 6, 11);
+  ctx.fillStyle = 'rgba(255,255,255,.20)'; ctx.fillRect(-9, -14, 3, 11);
+  /* torso: diagonal gradient to the darker shade + glowing star emblem */
+  var tg = ctx.createLinearGradient(-10, -24, 10, -13);
+  tg.addColorStop(0, shirt); tg.addColorStop(1, shirtD);
+  ctx.fillStyle = tg; rr(-10, -24, 20, 11, 3); ctx.fill();
+  drawStar(0, -18.5, 3.4, '#ffd166');
+  /* trailing scarf: streams behind Nova, lifts with speed, flutters */
+  var scarfLift = Math.max(-6, Math.min(7, -p.vy * 0.012)) + Math.sin(timeNow * 9) * 1.6;
+  var scarfLen = 19 + Math.abs(p.vx) * 0.012;
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(-6, -21);
+  ctx.quadraticCurveTo(-13, -20 + scarfLift * 0.5, -scarfLen, -18 + scarfLift); ctx.stroke();
+  ctx.fillStyle = '#f7bc2a';
+  ctx.beginPath(); ctx.arc(-scarfLen, -18 + scarfLift, 2.2, 0, 7); ctx.fill();
+  /* arms: shaded sleeve caps over skin, swinging with the walk cycle */
+  ctx.fillStyle = '#ffcf9f'; ctx.fillRect(-13, -22 + Math.abs(walk) * 0.6, 4, 8); ctx.fillRect(9, -22 - Math.abs(walk) * 0.6, 4, 8);
+  ctx.fillStyle = shirtD; ctx.fillRect(-13.6, -23.4 + Math.abs(walk) * 0.6, 5, 4.6); ctx.fillRect(8.6, -23.4 - Math.abs(walk) * 0.6, 5, 4.6);
+  /* head: skin with a soft top-left highlight and a cheek blush */
+  ctx.fillStyle = '#ffcf9f'; ctx.beginPath(); ctx.arc(0, -27, 6.6, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(-1.9, -28.8, 3.3, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,120,120,.35)'; ctx.beginPath(); ctx.arc(4.4, -25.2, 1.7, 0, 7); ctx.fill();
+  /* cap: shaded dome + brim with a top highlight line */
+  ctx.fillStyle = shirt; ctx.beginPath(); ctx.arc(0, -28.5, 6.6, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.arc(1.6, -28.9, 5.2, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.fillStyle = shirt; ctx.fillRect(0, -30.5, 11, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(0, -30.5, 11, 1.1);
+  drawStar(-2.5, -29, 2.6, '#ffd166');
+  /* eye: white, pupil, shine */
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(4.0, -27.4, 1.9, 0, 7); ctx.fill();
+  ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.arc(4.6, -27.4, 1.05, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(4.9, -27.8, 0.45, 0, 7); ctx.fill();
+  /* far-side eye hint + a small smile */
+  ctx.fillStyle = 'rgba(32,36,46,.5)'; ctx.beginPath(); ctx.arc(-3.2, -27.2, 0.85, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#8a5a3b'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.arc(3.2, -24.9, 2.1, 0.35, 1.75); ctx.stroke();
+  ctx.restore();
+  if (p.sparkleT > 0){
+    for (var i = 0; i < 3; i++){
+      var a = timeNow * 5 + i * 2.1;
+      drawStar(cx + Math.cos(a) * (p.w * 0.8), feet - p.h / 2 + Math.sin(a) * (p.h * 0.6), 4.5, ['#ffd166','#ff5d8f','#7bf1a8'][i]);
+    }
+  }
+  if (p.gliding){ ctx.fillStyle = 'rgba(207,232,255,.9)'; ctx.beginPath(); ctx.ellipse(cx - p.face * 16, feet - p.h - 2, 9, 4, -0.5 * p.face, 0, 7); ctx.fill(); }
+}
+function drawEnemy(e){
+  var x = e.x - cam.x, y = e.y, cx = x + e.w / 2, feet = y + e.h;
+  if (e.kind === 'w'){
+    /* Pebble Pup: shaded fur, pebble spots, floppy wagging ears + tail */
+    var wag = Math.sin(timeNow * 6 + e.x * 0.05);
+    ctx.strokeStyle = '#626c7e'; ctx.lineWidth = 3.5; ctx.beginPath();
+    ctx.moveTo(cx - e.dir * 13, feet - 15);
+    ctx.quadraticCurveTo(cx - e.dir * 20, feet - 19 + wag * 3, cx - e.dir * 22, feet - 25 + wag * 5); ctx.stroke();
+    var wg = ctx.createLinearGradient(cx, feet - 26, cx, feet);
+    wg.addColorStop(0, '#aeb9cc'); wg.addColorStop(1, '#758196');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.ellipse(cx, feet - 12, 16, 13, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx + 2, feet - 8, 9, 6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(70,80,100,.45)';
+    ctx.beginPath(); ctx.arc(cx - 6, feet - 18, 2.6, 0, 7); ctx.arc(cx + 5, feet - 21, 2, 0, 7); ctx.arc(cx - 11, feet - 10, 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5d6779';
+    ctx.beginPath(); ctx.ellipse(cx + e.dir * 7, feet - 24, 4.6, 6.4, 0.5 * e.dir + wag * 0.22, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx - e.dir * 8, feet - 24, 4, 5.6, -0.5 * e.dir - wag * 0.18, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c9d2df'; ctx.beginPath(); ctx.ellipse(cx + e.dir * 11, feet - 14.5, 5.5, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.arc(cx + e.dir * 15.5, feet - 15.5, 1.9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + e.dir * 6 - 3, feet - 15, 3, 0, 7); ctx.arc(cx + e.dir * 6 + 4, feet - 15, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.arc(cx + e.dir * 6 - 2.4, feet - 15, 1.5, 0, 7); ctx.arc(cx + e.dir * 6 + 4.6, feet - 15, 1.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + e.dir * 6 - 1.8, feet - 15.7, 0.6, 0, 7); ctx.arc(cx + e.dir * 6 + 5.2, feet - 15.7, 0.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#525b6a'; ctx.fillRect(cx - 13, feet - 3, 9, 3); ctx.fillRect(cx + 4, feet - 3, 9, 3);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(cx - 13, feet - 3, 9, 1.2); ctx.fillRect(cx + 4, feet - 3, 9, 1.2);
+  } else if (e.kind === 's'){
+    if (e.state === 'walk'){
+      ctx.fillStyle = '#7bc96f'; rr(x + 2, feet - 12, e.w - 4, 12, 6); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + e.dir * 13, feet - 14, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.arc(cx + e.dir * 15, feet - 16, 1.6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + e.dir * 10, feet - 17, 1.3, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b5651d'; ctx.beginPath(); ctx.arc(cx - e.dir * 4, feet - 15, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(cx - e.dir * 8, feet - 19, 3.4, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#7a3f0e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx - e.dir * 4, feet - 15, 6, 0.5, 4.5); ctx.stroke();
+    } else {
+      var wob = (e.state === 'shell' && e.timer < 2) ? Math.sin(timeNow * 18) * 2 : 0;
+      ctx.save(); ctx.translate(cx + wob, feet - 10);
+      if (e.state === 'shellmove') ctx.rotate(e.x * 0.05 * e.dir);
+      ctx.fillStyle = '#b5651d'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#7a3f0e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 8, 0.3, 4.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 1.2, 5.6); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (e.kind === 'h'){
+    var sq = e.onGround ? 0.82 : 1.08;
+    ctx.save(); ctx.translate(cx, feet); ctx.scale(1 / sq, sq);
+    ctx.fillStyle = '#9b5de5'; ctx.beginPath(); ctx.ellipse(0, -13, 14, 12, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-5, -26, 4, 0, 7); ctx.arc(5, -26, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.arc(-5 + e.dir, -26, 2, 0, 7); ctx.arc(5 + e.dir, -26, 2, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7a3fb8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(-16, 0); ctx.moveTo(10, -4); ctx.lineTo(16, 0); ctx.stroke();
+    /* little open mouth under the stalk eyes */
+    ctx.fillStyle = '#4a2a6e'; ctx.beginPath(); ctx.ellipse(e.dir * 2, -16, 2.6, 1.8, 0, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawItem(it){
+  var cx = it.x + 15 - cam.x, cy = it.y + 15;
+  if (it.kind === 'berry'){
+    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(cx, cy + 2, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(cx - 4, cy - 2, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#37d67a'; ctx.beginPath(); ctx.ellipse(cx + 3, cy - 11, 7, 3.6, -0.5, 0, 7); ctx.fill();
+  } else if (it.kind === 'flower'){
+    ctx.fillStyle = '#ff9f43';
+    for (var i = 0; i < 6; i++){ var a = i * Math.PI / 3 + timeNow * 1.5; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, 6, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, 7); ctx.fill();
+  } else if (it.kind === 'glide'){
+    ctx.fillStyle = '#cfe8ff'; ctx.beginPath(); ctx.ellipse(cx, cy + Math.sin(timeNow * 3) * 3, 15, 6, -0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6ec3ff'; ctx.beginPath(); ctx.ellipse(cx + 4, cy + 3 + Math.sin(timeNow * 3) * 3, 10, 4, -0.4, 0, 7); ctx.fill();
+  } else if (it.kind === 'shardlet'){
+    var shy2 = Math.sin(timeNow * 3) * 2;
+    drawStar(cx, cy + shy2, 11, '#ffe66d');
+    drawStar(cx, cy + shy2, 5.5, '#fff7dd');
+  } else {
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, 7); ctx.fill();
+    ctx.fillStyle = world.def.sky[0]; ctx.beginPath(); ctx.arc(cx + 5, cy - 3, 9, 0, 7); ctx.fill();
+    drawStar(cx - 9, cy - 10, 4, '#ffe66d'); drawStar(cx + 10, cy + 9, 3.4, '#ffe66d');
+  }
+}
+function draw(){
+  if (!world) return;
+  ctx.setTransform(viewSX, 0, 0, viewSY, 0, 0);
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  drawBackground();
+  /* screen shake: small, decaying, heavy events only (guardian hits / death) */
+  var shx = 0, shy = 0;
+  if (shakeT > 0){ var sm = shakeMag * (shakeT / shakeDur); shx = (Math.random() * 2 - 1) * sm; shy = (Math.random() * 2 - 1) * sm; }
+  ctx.save(); ctx.translate(shx, shy - cam.y);
+  var tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), tx1 = Math.min(world.w - 1, tx0 + Math.ceil(VIEW_W / TILE) + 2);
+  for (var ty = 0; ty < ROWS; ty++)
+    for (var tx = tx0; tx <= tx1; tx++){
+      var c = world.grid[ty][tx];
+      if (c !== '.') drawTile(c, tx * TILE - cam.x, ty * TILE, tx, ty);
+    }
+  if (decorArt) decorArt.forEach(function(d){
+    var ddx = d.x - cam.x; if (ddx < -50 || ddx > VIEW_W + 50) return;
+    drawDecor(d, ddx, d.y);
+  });
+  world.vines.forEach(function(vn){
+    var vx2 = vn.tx * TILE + 20 - cam.x;
+    if (vx2 < -30 || vx2 > VIEW_W + 30) return;
+    ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(vx2, vn.botTy * TILE + 40); ctx.lineTo(vx2, vn.topTy * TILE + 30); ctx.stroke();
+    ctx.fillStyle = '#51cf66';
+    for (var ly2 = vn.topTy * TILE + 36; ly2 < vn.botTy * TILE + 36; ly2 += 22){
+      var swy = Math.sin(timeNow * 2 + ly2 * 0.05) * 2;
+      ctx.beginPath(); ctx.ellipse(vx2 - 7 + swy, ly2, 6, 3, -0.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(vx2 + 7 - swy, ly2 + 11, 6, 3, 0.5, 0, 7); ctx.fill();
+    }
+  });
+  drawGate();
+  /* coins */
+  world.coins.forEach(function(cn){
+    if (cn.taken) return;
+    var cx = cn.bx + cn.ox - cam.x, cy = cn.by + cn.oy;
+    if (cx < -20 || cx > VIEW_W + 20) return;
+    var sq = Math.abs(Math.cos(timeNow * 4 + cn.bx * 0.04)) * 0.65 + 0.35;
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.ellipse(cx, cy, 9 * sq, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffedb0'; ctx.beginPath(); ctx.ellipse(cx, cy, 5 * sq, 6, 0, 0, 7); ctx.fill();
+    /* sparkle glint: a brief white cross twinkle, phased per coin */
+    if (Math.sin(timeNow * 4 + cn.bx * 0.04) > 0.86){
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillRect(cx - 0.8, cy - 7, 1.6, 14);
+      ctx.fillRect(cx - 7, cy - 0.8, 14, 1.6);
+    }
+  });
+  /* moving platforms */
+  world.plats.forEach(function(pl){
+    var x = pl.x - cam.x;
+    ctx.fillStyle = '#8a5a2b'; rr(x, pl.y, pl.w, pl.h, 6); ctx.fill();
+    ctx.fillStyle = '#d9a05b'; ctx.fillRect(x, pl.y, pl.w, 5);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x + 8, pl.y + 9, pl.w - 16, 3);
+  });
+  /* springs */
+  world.springs.forEach(function(sp){
+    var sx2 = sp.x - cam.x; if (sx2 < -50 || sx2 > VIEW_W + 50) return;
+    var sq2 = sp.anim > 0 ? 0.45 : 1;
+    ctx.fillStyle = '#37d67a'; rr(sx2, sp.y + 14 * (1 - sq2), sp.w, 14 * sq2, 5); ctx.fill();
+    ctx.fillStyle = '#b8ffd0'; ctx.fillRect(sx2 + 4, sp.y + 14 * (1 - sq2), sp.w - 8, 4);
+    ctx.strokeStyle = '#2a9d5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx2 + 8, sp.y + 14); ctx.lineTo(sx2 + 12, sp.y + 8); ctx.lineTo(sx2 + 20, sp.y + 14); ctx.lineTo(sx2 + 26, sp.y + 8); ctx.stroke();
+  });
+  /* shards */
+  world.shards.forEach(function(sh){
+    if (sh.taken) return;
+    var sx3 = sh.x - cam.x; if (sx3 < -30 || sx3 > VIEW_W + 30) return;
+    var bob = Math.sin(timeNow * 3 + sh.idx * 2) * 4;
+    if (tileSprites){ ctx.globalAlpha = 0.32 + 0.20 * Math.sin(timeNow * 3 + sh.idx * 2); ctx.drawImage(tileSprites.glow, sx3 - 30, sh.y + bob - 30, 60, 60); ctx.globalAlpha = 1; }
+    ctx.save(); ctx.translate(sx3, sh.y + bob); ctx.rotate(Math.sin(timeNow * 2 + sh.idx) * 0.25);
+    drawStar(0, 0, 13, '#ffe66d'); drawStar(0, 0, 6, '#fff7dd'); ctx.restore();
+  });
+  /* guardian */
+  if (world.guardian && !world.guardian.dead){
+    var gd2 = world.guardian, gx2 = gd2.x - cam.x, gy2 = gd2.y;
+    ctx.fillStyle = gd2.state === 'telegraph' ? '#ef476f' : '#7a4fd0';
+    ctx.beginPath(); ctx.ellipse(gx2 + 28, gy2 + 30, 27, 23, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5b34a6'; ctx.beginPath(); ctx.arc(gx2 + 14, gy2 + 8, 7, 0, 7); ctx.arc(gx2 + 42, gy2 + 8, 7, 0, 7); ctx.fill();
+    /* cream horns so the guardian reads as a horned brute, not a blob */
+    ctx.fillStyle = '#e8e2d4';
+    ctx.beginPath(); ctx.moveTo(gx2 + 8, gy2 + 8); ctx.quadraticCurveTo(gx2 + 2, gy2 - 4, gx2 + 7, gy2 - 12); ctx.quadraticCurveTo(gx2 + 12, gy2 - 4, gx2 + 15, gy2 + 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(gx2 + 48, gy2 + 8); ctx.quadraticCurveTo(gx2 + 54, gy2 - 4, gx2 + 49, gy2 - 12); ctx.quadraticCurveTo(gx2 + 44, gy2 - 4, gx2 + 41, gy2 + 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(gx2 + 20, gy2 + 26, 5, 0, 7); ctx.arc(gx2 + 36, gy2 + 26, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.arc(gx2 + 20 + gd2.dir * 2, gy2 + 26, 2.6, 0, 7); ctx.arc(gx2 + 36 + gd2.dir * 2, gy2 + 26, 2.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd166'; for (var hi = 0; hi < gd2.hp; hi++) drawStar(gx2 + 14 + hi * 14, gy2 - 10, 5, '#ffd166');
+    if (gd2.hurtT > 0.45){ ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(gx2 + 28, gy2 + 30, 27, 23, 0, 0, 7); ctx.fill(); }
+  }
+  world.items.forEach(drawItem);
+  world.enemies.forEach(function(e){ if (!e.dead) drawEnemy(e); });
+  world.embers.forEach(function(em){
+    var cx = em.x + 7 - cam.x, cy = em.y + 7, fl = 1 + Math.sin(timeNow * 30 + em.x) * 0.15;
+    ctx.fillStyle = '#ff6b35'; ctx.beginPath(); ctx.arc(cx, cy, 8 * fl, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(cx, cy, 4 * fl, 0, 7); ctx.fill();
+  });
+  if (player && state !== 'menu') drawPlayer();
+  /* particles */
+  particles.forEach(function(pt){
+    if (!pt.on) return;
+    ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - cam.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+  });
+  ctx.globalAlpha = 1;
+  /* ring shockwaves (stomps): expanding stroked circles, fade with life */
+  rings.forEach(function(rg){
+    ctx.globalAlpha = Math.max(0, rg.life / rg.max) * 0.85;
+    ctx.strokeStyle = rg.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(rg.x - cam.x, rg.y, rg.r, rg.r * 0.42, 0, 0, 7); ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  /* popups */
+  ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  popups.forEach(function(pp){
+    ctx.globalAlpha = Math.min(1, pp.life * 2);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,16,4,.8)';
+    ctx.strokeText(pp.text, pp.x - cam.x, pp.y);
+    ctx.fillStyle = pp.color; ctx.fillText(pp.text, pp.x - cam.x, pp.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  /* painterly wash + vignette over the whole frame (one baked blit,
+     stretched to the live view size — it is gradients, so it scales clean) */
+  if (bgArt && bgArt.wash) ctx.drawImage(bgArt.wash, 0, 0, VIEW_W, VIEW_H);
+  /* graceful fade-in when entering a new world */
+  var fa = 1 - (timeNow - fadeStartT) / 0.7;
+  if (fa > 0){ ctx.fillStyle = 'rgba(6,6,16,' + Math.min(0.85, fa).toFixed(3) + ')'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (flashT > 0){ ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.28, flashT * 4).toFixed(3) + ')'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+}
+
+/* ============================================================================
+   OVERLAYS & PANELS
+   ============================================================================ */
+var overlay = document.getElementById('overlay');
+var overlayCard = document.getElementById('overlayCard');
+function showOverlay(html){ overlayCard.innerHTML = html; overlay.hidden = false; }
+function hideOverlay(){ overlay.hidden = true; }
+/* REFINED TEACHING — one-shot contextual prompts inside play. Shown once
+   per mechanic, dismissed by the player's next correct action (or after
+   ~4s), persisted in save.taught. Never blocks input, never stacks. */
+var teachEl = document.getElementById('teachToast');
+var teachKey = null, teachT = 0;
+function teach(key, text){ if (!teachEl || teachKey || !save.taught || save.taught[key]) return; teachKey = key; teachT = 4; teachEl.textContent = text; teachEl.hidden = false; }
+function teachDone(key){ if (teachKey !== key) return; save.taught[key] = true; persist(); teachKey = null; if (teachEl) teachEl.hidden = true; }
+function teachTick(dt){ if (!teachKey) return; teachT -= dt; if (teachT <= 0) teachDone(teachKey); }
+function showMenu(){
+  state = 'menu'; SFX.stopAmb();
+  var li = levelInfo(save.meta.lifetime);
+  var unlocked = Math.min(save.unlocked || 1, LEVELS.length);
+  if (!SG_FULL) unlocked = Math.min(unlocked, FREE_LEVEL_COUNT);
+  var html = '<div style="font-size:2.4rem">⭐</div><h2>Starlight Leap</h2>' +
+    '<p>🆓 <b>Free to play</b> — World 1 free. Run, jump, stomp!</p>' +
+    '<p><button type="button" class="btn primary big" id="ovStart">▶ START</button></p>' +
+    '<details class="more-fold" style="margin-top:10px;text-align:left"><summary style="cursor:pointer;font-weight:700;padding:8px 0">More — world map, levels &amp; your progress</summary>' +
+    '<p>Best <b>' + save.best + '</b> · Bank <b>' + save.meta.bank + ' Star Coins</b> · <b>' + save.meta.gold + ' Gold</b> · Leap Level <b>' + li.level + '</b> · Shards <b>' + totalShards() + '/36</b></p>' +
+    '<p><b>Game completion: ' + completionPct() + '%</b></p>';
+  for (var w = 0; w < 3; w++){
+    var trail = worldShardsComplete(w);
+    html += '<h3 style="margin:12px 0 4px;text-align:left;">World ' + (w + 1) + ' — ' + WORLD_NAMES[w] + (trail ? ' · <span style="color:#7bf1a8">hero trail unlocked ✓</span>' : ' · <span style="color:var(--muted)">all shards = hero trail</span>') + '</h3><div class="lvl-grid">';
+    for (var i = w * 4; i < w * 4 + 4; i++){
+      var L = LEVELS[i], locked = i >= unlocked;
+      var sc = shardCountOf(save.progress.shards[i]|0);
+      var badges = (save.progress.cleared[i] ? ' ✓' : '') + ' · ⭐' + sc + '/3' + (save.progress.medals[i] ? ' · 🏅' : '');
+      var fullLocked = !SG_FULL && i >= FREE_LEVEL_COUNT;
+      html += fullLocked
+        ? '<button type="button" class="btn" data-full-lock="1">🔒 Level ' + (i + 1) + ' — ' + L.name + '<br><small>Full Game — Worlds 2 &amp; 3</small></button>'
+        : locked
+        ? '<button type="button" class="btn" disabled>🔒 Level ' + (i + 1) + ' — ' + L.name + '</button>'
+        : '<button type="button" class="btn" data-lvl="' + i + '">Level ' + (i + 1) + ' — ' + L.name + '<br><small>par ' + fmtTime(L.par) + badges + (L.guardian ? ' · 👹 guardian' : '') + '</small></button>';
+    }
+    html += '</div>';
+  }
+  html += '</details>';
+  showOverlay(html);
+  document.getElementById('ovStart').addEventListener('click', function(){ SFX.init(); startRun(0, true); });
+  var btns = overlayCard.querySelectorAll('[data-lvl]');
+  for (var b = 0; b < btns.length; b++) btns[b].addEventListener('click', function(){ SFX.init(); startRun(parseInt(this.getAttribute('data-lvl'), 10), true); });
+  var flbtns = overlayCard.querySelectorAll('[data-full-lock]');
+  for (var f = 0; f < flbtns.length; f++) flbtns[f].addEventListener('click', function(){ if (window.SG_OPEN_STORE) window.SG_OPEN_STORE(); });
+  document.getElementById('ovStart').focus();
+}
+function showIntro(respawn){
+  state = 'intro';
+  var L = LEVELS[run.levelIdx];
+  showOverlay(
+    '<div style="font-size:2rem">🌟</div><h2>Level ' + (run.levelIdx + 1) + ' — ' + L.name + '</h2>' +
+    '<p>' + (respawn ? 'Ouch — one life down. <b>' + run.lives + (run.lives === 1 ? ' life' : ' lives') + ' left.</b> ' : '') +
+    'Reach the goal banner. Par time <b>' + fmtTime(L.par) + '</b> — beat it for a time bonus.</p>' +
+    '<p>Lives <b>' + run.lives + '</b> · Coins <b>' + run.coins + '</b> · Score <b>' + run.score + '</b></p>' +
+    '<p><button type="button" class="btn primary big" id="ovGo">▶ ' + (respawn ? 'Try again' : 'Leap!') + '</button></p>');
+  document.getElementById('ovGo').addEventListener('click', function(){ SFX.init(); hideOverlay(); state = 'play'; SFX.startAmb(run.levelIdx); });
+  document.getElementById('ovGo').focus();
+}
+function setPause(on){
+  if (on && state === 'play'){
+    state = 'pause';
+    showOverlay('<h2>⏸ Paused</h2><p>Take a breath — the meadow waits.</p>' +
+      '<p><button type="button" class="btn primary big" id="ovResume">▶ Resume</button></p>' +
+      '<p><button type="button" class="btn" id="ovHow">❓ How to play</button></p>' +
+      '<p><button type="button" class="btn" id="ovRestart">↺ Restart level</button> <button type="button" class="btn" id="ovMenu3">Level select</button></p>');
+    document.getElementById('ovResume').addEventListener('click', function(){ setPause(false); });
+    document.getElementById('ovHow').addEventListener('click', function(){ setPause(false); document.getElementById('howBtn').click(); });
+    document.getElementById('ovRestart').addEventListener('click', function(){ hideOverlay(); loadLevel(run.levelIdx, 0); state = 'play'; });
+    document.getElementById('ovMenu3').addEventListener('click', showMenu);
+    SFX.stopAmb();
+    document.getElementById('pauseBtn').textContent = '▶ Resume';
+  } else if (!on && state === 'pause'){
+    hideOverlay(); state = 'play'; SFX.init(); SFX.startAmb(run ? run.levelIdx : 0);
+    document.getElementById('pauseBtn').textContent = '⏸ Pause';
+  }
+}
+document.getElementById('pauseBtn').addEventListener('click', function(){
+  if (state === 'play') setPause(true); else if (state === 'pause') setPause(false);
+});
+document.getElementById('restartBtn').addEventListener('click', function(){
+  if (run && (state === 'play' || state === 'pause')){ hideOverlay(); loadLevel(run.levelIdx, 0); state = 'play'; document.getElementById('pauseBtn').textContent = '⏸ Pause'; }
+});
+/* panels: opening one pauses the game; closing resumes */
+var panelPause = false;
+function hidePanels(){ ['howPanel','shopPanel','boostPanel'].forEach(function(id){ document.getElementById(id).hidden = true; }); }
+function openPanel(id){
+  var wasHidden = document.getElementById(id).hidden;
+  hidePanels();
+  if (!wasHidden){ closePanels(); return; }
+  document.getElementById(id).hidden = false;
+  if (state === 'play'){ state = 'pause'; panelPause = true; }
+}
+function closePanels(){
+  hidePanels();
+  if (panelPause && state === 'pause'){ state = 'play'; panelPause = false; }
+}
+document.getElementById('howBtn').addEventListener('click', function(){ openPanel('howPanel'); });
+document.getElementById('howClose').addEventListener('click', closePanels);
+document.getElementById('shopBtn').addEventListener('click', function(){ renderShop(); openPanel('shopPanel'); });
+document.getElementById('shopClose').addEventListener('click', closePanels);
+document.getElementById('boostBtn').addEventListener('click', function(){ renderBoosts(); openPanel('boostPanel'); });
+document.getElementById('boostClose').addEventListener('click', closePanels);
+document.getElementById('mapBtn').addEventListener('click', function(){ if (state === 'play' || state === 'pause'){ SFX.stopAmb(); } showMenu(); });
+function syncMuteBtn(){ document.getElementById('muteBtn').textContent = save.settings.mute ? '🔇 Sound off' : '🔊 Sound on'; }
+document.getElementById('muteBtn').addEventListener('click', function(){
+  save.settings.mute = !save.settings.mute; persist(); SFX.applySettings(); syncMuteBtn();
+});
+syncMuteBtn();
+
+/* ---------- premium Gold items (Gold route OR Star Coins at 150 per Gold) ---------- */
+var GOLD_ITEMS = [
+  { id:'gildedTrail', name:'Gilded Comet Trail', gold:2, desc:'A golden sparkle trail streams behind Nova everywhere.' },
+  { id:'crystalMagnet', name:'Crystal Magnet', gold:3, desc:'Coin magnet radius more than doubles — Cavern crystals pull coins in.' },
+  { id:'skyCape', name:'Sky Cape', gold:4, desc:'Glide any time by holding JUMP while falling — no Feather needed, and you fall even slower.' },
+  { id:'ember3', name:'Ember ×3', gold:5, desc:'Ember Toss throws three bouncing embers at once.' },
+  { id:'heart2', name:'Second Extra Heart', gold:6, desc:'Begin every game with one more life (stacks with Extra Heart Start).' }
+];
+var bankNoteMsg = '';
+function renderBank(){
+  document.getElementById('bankCoins').textContent = save.meta.bank;
+  document.getElementById('bankGold').textContent = save.meta.gold;
+  document.getElementById('bankBonusLine').innerHTML = hasAllShards()
+    ? '🌟 <b>All 36 Star Shards found!</b> Bank bonus active: <b>+10% Gold</b> on conversions of 1,000+ coins (+1 Gold per full 1,000).'
+    : 'Find all <b>36 Star Shards</b> to unlock the Bank bonus: <b>+10% Gold</b> on conversions of 1,000+ coins. You have ' + totalShards() + '/36.';
+  document.getElementById('conv100').disabled = save.meta.bank < 100;
+  document.getElementById('conv1000').disabled = save.meta.bank < 1000;
+  document.getElementById('convMax').disabled = save.meta.bank < 100;
+  document.getElementById('bankNote').textContent = bankNoteMsg;
+  var wrap = document.getElementById('goldItems');
+  var html = '';
+  GOLD_ITEMS.forEach(function(it){
+    var has = owned(it.id), coinCost = it.gold * GOLD_COIN_ALT;
+    html += '<div class="shop-item"><div class="info"><div class="nm">' + it.name + '</div><div class="ds">' + it.desc + '</div></div>' +
+      (has ? '<button type="button" class="btn" disabled>Owned ✓</button>'
+           : '<button type="button" class="btn primary" data-gold="' + it.id + '">Buy — ' + it.gold + ' Gold</button>' +
+             '<button type="button" class="btn" data-goldcoin="' + it.id + '">or ' + coinCost + ' ⭐</button>') + '</div>';
+  });
+  wrap.innerHTML = html;
+  function bind(attr, fn){
+    var bs = wrap.querySelectorAll('[' + attr + ']');
+    for (var i = 0; i < bs.length; i++) bs[i].addEventListener('click', function(){ fn(this.getAttribute(attr)); });
+  }
+  bind('data-gold', function(id){
+    var it = null; GOLD_ITEMS.forEach(function(g){ if (g.id === id) it = g; });
+    if (!it || owned(id)) return;
+    if (save.meta.gold < it.gold){ bankNoteMsg = 'Not enough Gold for ' + it.name + ' — convert Star Coins in the Bank above, or use the Star Coin route.'; renderShop(); return; }
+    save.meta.gold -= it.gold; save.meta.owned[id] = true; persist();
+    bankNoteMsg = '✅ ' + it.name + ' is yours — forever (paid with Gold).'; SFX.power(); renderShop();
+  });
+  bind('data-goldcoin', function(id){
+    var it = null; GOLD_ITEMS.forEach(function(g){ if (g.id === id) it = g; });
+    if (!it || owned(id)) return;
+    var cost = it.gold * GOLD_COIN_ALT;
+    if (save.meta.bank < cost){ bankNoteMsg = 'Not enough Star Coins for ' + it.name + ' — you need ' + (cost - save.meta.bank) + ' more, or pay ' + it.gold + ' Gold instead.'; renderShop(); return; }
+    save.meta.bank -= cost; save.meta.owned[id] = true; persist();
+    bankNoteMsg = '✅ ' + it.name + ' is yours — forever (paid with Star Coins).'; SFX.power(); renderShop();
+  });
+}
+['conv100','conv1000','convMax'].forEach(function(id){
+  document.getElementById(id).addEventListener('click', function(){
+    var amt = id === 'conv100' ? 100 : (id === 'conv1000' ? 1000 : Math.floor(save.meta.bank / 100) * 100);
+    var gain = convertGold(amt);
+    bankNoteMsg = gain > 0 ? ('✅ Converted ' + amt + ' Star Coins into ' + gain + ' Gold.') : 'You need at least 100 banked Star Coins to convert.';
+    if (gain > 0) SFX.shard();
+    renderShop();
+  });
+});
+
+/* ---------- in-game upgrade shop (Star Coins) ---------- */
+var SHOP_ITEMS = [
+  { id:'magnet', name:'Magnet Charm', cost:250, desc:'Coins drift toward Nova from a full tile away.' },
+  { id:'boots', name:'Spring Boots', cost:300, desc:'+10% jump height on every jump, forever.' },
+  { id:'feather', name:'Feather Fall', cost:350, desc:'Hold JUMP while falling to glide across wide pits.' },
+  { id:'heart', name:'Extra Heart Start', cost:500, desc:'Begin every game with 4 lives instead of 3.' },
+  { id:'ember2', name:'Ember ×2', cost:600, desc:'Ember Toss throws two bouncing embers at once.' },
+  { id:'golden', name:'Golden Touch', cost:750, desc:'+25% Star Coins on everything you earn by playing.' }
+];
+var shopNoteMsg = '';
+function renderShop(){
+  renderBank();
+  document.getElementById('shopBank').textContent = save.meta.bank;
+  var wrap = document.getElementById('shopItems');
+  var html = shopNoteMsg ? '<p style="color:var(--accent);font-weight:700">' + shopNoteMsg + '</p>' : '';
+  SHOP_ITEMS.forEach(function(it){
+    var has = owned(it.id);
+    html += '<div class="shop-item"><div class="info"><div class="nm">' + it.name + '</div><div class="ds">' + it.desc + '</div></div>' +
+      (has ? '<button type="button" class="btn" disabled>Owned ✓</button>'
+           : '<button type="button" class="btn primary" data-shop="' + it.id + '">Buy — ' + it.cost + ' ⭐</button>') + '</div>';
+  });
+  wrap.innerHTML = html;
+  var buys = wrap.querySelectorAll('[data-shop]');
+  for (var i = 0; i < buys.length; i++) buys[i].addEventListener('click', function(){
+    var id = this.getAttribute('data-shop');
+    var it = null;
+    SHOP_ITEMS.forEach(function(s){ if (s.id === id) it = s; });
+    if (!it || owned(id)) return;
+    if (save.meta.bank < it.cost){ shopNoteMsg = 'Not enough Star Coins for ' + it.name + ' — you need ' + (it.cost - save.meta.bank) + ' more. Coins, stomps and level clears all pay Star Coins.'; renderShop(); return; }
+    save.meta.bank -= it.cost;
+    save.meta.owned[id] = true;
+    persist();
+    shopNoteMsg = '✅ ' + it.name + ' is yours — forever.';
+    renderShop();
+  });
+}
+/* ---------- boost packs (paid shortcut; links open when payments go live) ---------- */
+var PACK_LINKS = { 150: 'https://buy.stripe.com/cNi9AV0tu8gl4cWeQ5dnW1Y', 900: 'https://buy.stripe.com/7sY3cxb88bsxaBkbDTdnW1Z', 2000: 'https://buy.stripe.com/aFa7sNgss8glcJs4brdnW20', 4600: 'https://buy.stripe.com/00waEZgss8gl7p823jdnW21' };   /* STORE_LINKS.packs — one Stripe link per amount */
+var BOOST_PACKS = [
+  { id:'boost-099', price:'0.99', amount:150 },
+  { id:'boost-499', price:'4.99', amount:900 },
+  { id:'boost-999', price:'9.99', amount:2000, tag:'Best Value' },
+  { id:'boost-1999', price:'19.99', amount:4600 }
+];
+function renderBoosts(){
+  var wrap = document.getElementById('boostItems');
+  wrap.innerHTML = '';
+  BOOST_PACKS.forEach(function(pack){
+    var row = document.createElement('div');
+    row.className = 'shop-item';
+    var info = document.createElement('div');
+    info.className = 'info';
+    info.innerHTML = '<div class="nm">' + pack.amount + ' Star Coins' + (pack.tag ? ' <span style="color:var(--accent)">· ' + pack.tag + '</span>' : '') + '</div>' +
+      '<div class="ds">Goes straight into your bank and spends exactly like earned Star Coins.</div>';
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn buy primary';
+    btn.textContent = 'Buy — $' + pack.price;
+    btn.setAttribute('data-boost-pack', pack.id);
+    btn.addEventListener('click', function(){
+      var link = PACK_LINKS[pack.amount];
+      if (link){ window.location.href = link; return; }
+      document.getElementById('boostNote').textContent =
+        'The ' + pack.amount + ' Star Coins pack ($' + pack.price + ') opens when payments go live — everything here can also be earned by playing. Buying is only a shortcut, never a requirement.';
+    });
+    row.appendChild(info); row.appendChild(btn);
+    wrap.appendChild(row);
+  });
+}
+
+/* ---------- HUD ---------- */
+var hudCache = {};
+function setHud(id, v){ if (hudCache[id] !== v){ hudCache[id] = v; document.getElementById(id).textContent = v; } }
+function updateHUD(){
+  setHud('hudScore', run ? run.score : 0);
+  setHud('hudCoins', run ? run.coins : 0);
+  setHud('hudLives', run ? run.lives : (owned('heart') ? 4 : 3));
+  setHud('hudTime', fmtTime(elapsed));
+  setHud('hudLevel', run ? (run.levelIdx + 1) + ' · ' + LEVELS[run.levelIdx].name : '—');
+  setHud('hudBank', save.meta.bank);
+  setHud('hudGold', save.meta.gold);
+  setHud('hudShards', world ? (shardCountOf(world.shards.filter(function(x){ return x.taken; }).length ? world.shards.reduce(function(a,x){ return a + (x.taken ? 1 : 0); }, 0) : 0) + '/3 · ' + totalShards() + '/36') : (totalShards() + '/36'));
+  var li = levelInfo(save.meta.lifetime);
+  setHud('levelLabel', 'Leap Level ' + li.level + (li.next ? ' — ' + save.meta.lifetime + ' / ' + li.next + ' Star Coins earned' : ' — max level!'));
+  document.getElementById('levelFill').style.width = Math.round(li.frac * 100) + '%';
+}
+
+/* ============================================================================
+   MAIN LOOP & BOOT
+   ============================================================================ */
+var lastTs = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  layoutView();   /* full-screen view follows play state + viewport size */
+  var dt = Math.min(0.033, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+  if (state === 'play'){
+    if (hitStop > 0) hitStop -= dt;   /* hit-stop: world freezes, input buffers keep reading */
+    else if (slowMoT > 0){ slowMoT -= dt; update(dt * 0.5); }   /* shard slow-mo: world at half speed */
+    else update(dt);
+  }
+  if (state !== 'pause'){
+    timeNow += dt;
+    if (world){
+      for (var k in world.bumps){ world.bumps[k] += dt; if (world.bumps[k] > 0.2) delete world.bumps[k]; }
+    }
+    for (var i = popups.length - 1; i >= 0; i--){ popups[i].y -= 42 * dt; popups[i].life -= dt; if (popups[i].life <= 0) popups.splice(i, 1); }
+    for (var ri = rings.length - 1; ri >= 0; ri--){ var rg2 = rings[ri]; rg2.life -= dt; rg2.r += 260 * dt; if (rg2.life <= 0) rings.splice(ri, 1); }
+    if (flashT > 0) flashT = Math.max(0, flashT - dt);
+    for (var fi = fxQueue.length - 1; fi >= 0; fi--){ fxQueue[fi].t -= dt; if (fxQueue[fi].t <= 0){ var fxFn = fxQueue[fi].fn; fxQueue.splice(fi, 1); fxFn(); } }
+    particles.forEach(function(pt){
+      if (!pt.on) return;
+      pt.life -= dt; if (pt.life <= 0){ pt.on = false; return; }
+      pt.vy += pt.grav * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    });
+  }
+  draw();
+  updateHUD();
+}
+document.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('.btn')){ SFX.init(); SFX.ui(); } });   /* UI click blip */
+persist();               /* create the save on first visit so progress & grandfathering stick */
+loadLevel(0, 0);         /* menu backdrop */
+showMenu();
+requestAnimationFrame(frame);
+</script>
+<button type="button" id="pcPauseBtn" aria-label="Pause game">⏸</button>
+<script>
+/* PLAYCHROME */
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var pauseBtn=$('pauseBtn'), overlay=$('overlay'), overlayCard=$('overlayCard');
+  var pcPause=$('pcPauseBtn');
+  if(pcPause && pauseBtn) pcPause.addEventListener('click',function(){ pauseBtn.click(); });
+  /* --- play-state chrome poll --- */
+  function curState(){
+    if(typeof window.state==='string') return window.state;
+    return null;
+  }
+  setInterval(function(){
+    var st=curState();
+    var playing;
+    if(st!==null) playing=(st==='play'||st==='pause');
+    else playing = overlay && overlay.hidden;
+    document.body.classList.toggle('pc-playing', !!playing);
+  },200);
+  /* --- pause-overlay proxies: appended whenever showOverlay rebuilds the pause card --- */
+  var PANEL_IDS=['howBtn','shopBtn','boostBtn'];
+  var PROX=['howBtn','shopBtn','boostBtn','mapBtn','muteBtn','restartBtn'];
+  function attachProxies(){
+    if(!overlayCard || overlayCard.querySelector('#pcProxies')) return;
+    if(!overlayCard.querySelector('#ovResume')) return;
+    var box=document.createElement('div'); box.id='pcProxies';
+    PROX.forEach(function(id){
+      var orig=$(id); if(!orig) return;
+      var b=document.createElement('button'); b.type='button'; b.className='btn';
+      b.textContent=orig.textContent; b.setAttribute('data-pc-target',id);
+      b.addEventListener('click',function(){
+        var o=$(id); if(!o) return;
+        if(PANEL_IDS.indexOf(id)>=0 && curState()==='pause'){
+          /* resume first so the panel's own auto-pause (panelPause) owns the pause;
+             closing the panel then resumes the game cleanly */
+          if(typeof window.setPause==='function') window.setPause(false);
+          else if(pauseBtn) pauseBtn.click();
+        }
+        o.click();
+        if(id==='muteBtn') b.textContent=o.textContent;
+      });
+      box.appendChild(b);
+    });
+    overlayCard.appendChild(box);
+  }
+  if(overlayCard && typeof MutationObserver!=='undefined'){
+    var mo=new MutationObserver(attachProxies);
+    mo.observe(overlayCard,{childList:true,subtree:false});
+  }
+  attachProxies();
+})();
+</script>
+</body>
+</html>
