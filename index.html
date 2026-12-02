@@ -3263,6 +3263,7 @@ window.FBKit=(function(){
   function wire(){
     if(document.getElementById('fbInstBtn'))return;
     var box=document.querySelector('#pcMenu .pc-sheet')||document.querySelector('#pcMenu');
+    if(!box){var oc=document.getElementById('overlayCard'); if(oc&&/Paused/.test(oc.textContent||'')) box=oc;}
     if(!box)return;
     var b=document.createElement('button');b.type='button';b.id='fbInstBtn';
     b.className=('fb-inst-btn btn').trim();
