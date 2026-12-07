@@ -3800,5 +3800,140 @@ body.pc-playing #teachSkip{top:calc(46px + env(safe-area-inset-top) + 44px)}
   maybeInsert();
 }catch(e){} })();
 </script>
+<style id="snowfall-style">
+/* Snowfall Week (Idea 24 + I5) — cosmetic only: cool light over the stage,
+   falling snow, and a visitor badge. No physics/scoring/save changes. */
+body.sl-snow-week canvas#game{filter:saturate(.92) brightness(1.07) contrast(1.02) hue-rotate(14deg)}
+#slSnowTint{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,rgba(150,190,255,.16),rgba(210,230,255,.05) 55%,rgba(120,160,255,.10))}
+#slSnowCanvas{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit}
+#slVisitorBadge{position:absolute;left:8px;bottom:8px;z-index:6;display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:12px;background:rgba(10,16,40,.55);color:#eaf2ff;font-size:12.5px;font-weight:700;pointer-events:none}
+#slVisitorBadge svg{width:32px;height:32px;flex:none}
+.sl-snow-card{margin:12px auto 4px;max-width:460px;padding:12px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(120,170,255,.16),rgba(200,225,255,.07));border:1px solid rgba(180,210,255,.35);text-align:center}
+.sl-snow-card .sl-vis{display:flex;gap:12px;align-items:center;justify-content:center;margin:8px 0}
+.sl-snow-card .sl-vis svg{width:56px;height:56px;flex:none}
+.sl-snow-card .sl-met{font-size:12.5px;color:var(--muted,#aab);margin-top:8px}
+@media (prefers-reduced-motion:reduce){#slVisitorBadge{animation:none}}
+</style>
+<script id="snowfall-script">
+/* Snowfall Week — a one-week themed set of Daily Levels: 2026-12-07 through
+   2026-12-13 (local dates). While the week is live: cool snowfall lighting
+   over the stage, animated canvas snow, and three visitor characters to
+   meet across the week — Pip the Snow Hare (from Mon Dec 7), Luma the
+   Frost Owl (from Wed Dec 9) and Orin the Comet Fox (from Fri Dec 11).
+   The week's Daily Levels are the game's existing Daily Levels, presented
+   under the snowfall theme. COSMETIC ONLY: no level physics, scoring,
+   prices or existing saves are touched; own state lives under
+   starlightleap.snowfall.v1 and the theme retires itself after Dec 13. */
+(function(){ try{
+  var KEY = 'starlightleap.snowfall.v1';
+  var START = '2026-12-07', END = '2026-12-13';
+  function dayKey(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var today = dayKey();
+  var active = today >= START && today <= END;   /* ISO keys compare lexicographically */
+  if (!active){ window.__slSnowfall = { active: false, today: today }; return; }
+  var dayIdx = Math.round((Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.UTC(2026, 11, 7)) / 86400000); /* 0..6 */
+  var HARE = '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="17" cy="10" rx="4" ry="9" fill="#eaf2ff"/><ellipse cx="27" cy="9" rx="4" ry="9" fill="#eaf2ff"/><ellipse cx="17" cy="11" rx="1.8" ry="5.5" fill="#ffb7d5"/><ellipse cx="27" cy="10" rx="1.8" ry="5.5" fill="#ffb7d5"/><ellipse cx="24" cy="30" rx="13" ry="12" fill="#f4f8ff"/><circle cx="19" cy="27" r="2" fill="#223"/><circle cx="29" cy="27" r="2" fill="#223"/><ellipse cx="24" cy="31" rx="2.4" ry="1.6" fill="#ff8fb5"/><path d="M14 38 Q24 44 34 38" stroke="#bcd2f5" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+  var OWL = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 14 L16 6 L22 13 M38 14 L32 6 L26 13" fill="#9fc2ff"/><ellipse cx="24" cy="27" rx="15" ry="16" fill="#7ea8ef"/><ellipse cx="24" cy="31" rx="9" ry="10" fill="#dbe9ff"/><circle cx="18" cy="24" r="4.6" fill="#fff"/><circle cx="30" cy="24" r="4.6" fill="#fff"/><circle cx="18" cy="24" r="2.2" fill="#223"/><circle cx="30" cy="24" r="2.2" fill="#223"/><path d="M21 29 L27 29 L24 33 Z" fill="#ffd166"/><path d="M12 20 Q4 26 10 32 M36 20 Q44 26 38 32" stroke="#5f87d6" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+  var FOX = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 6 L20 14 L10 20 Z" fill="#ffb26b"/><path d="M40 6 L28 14 L38 20 Z" fill="#ffb26b"/><path d="M8 6 L16 12 L11 17 Z M40 6 L32 12 L37 17 Z" fill="#ffe1c2"/><path d="M24 12 Q40 18 38 30 Q36 42 24 44 Q12 42 10 30 Q8 18 24 12Z" fill="#ffcf99"/><ellipse cx="24" cy="37" rx="8" ry="6" fill="#fff3e2"/><circle cx="18" cy="28" r="2.1" fill="#223"/><circle cx="30" cy="28" r="2.1" fill="#223"/><ellipse cx="24" cy="34" rx="2.6" ry="1.9" fill="#5a3421"/><path d="M38 36 Q46 30 44 20" stroke="#ffd166" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="44" cy="18" r="2.4" fill="#ffe66d"/></svg>';
+  var VISITORS = [
+    { id: 'pip',  name: 'Pip the Snow Hare',   meet: 0, svg: HARE, blurb: 'Pip hops in with the first snow, leaving a trail of tiny star-prints.' },
+    { id: 'luma', name: 'Luma the Frost Owl',  meet: 2, svg: OWL,  blurb: 'Luma glides down at dusk, shaking frost from her wings over the course.' },
+    { id: 'orin', name: 'Orin the Comet Fox',  meet: 4, svg: FOX,  blurb: 'Orin races the week\u2019s last snowclouds, tail sparkling like a comet.' }
+  ];
+  function load(){ var s = null; try{ s = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
+    if (!s || s.week !== START || typeof s !== 'object') s = { week: START, met: {} };
+    if (!s.met || typeof s.met !== 'object') s.met = {};
+    return s; }
+  var st = load();
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+  var current = null;
+  VISITORS.forEach(function(v){ if (dayIdx >= v.meet) current = v; });
+  function noteMet(){
+    var changed = false;
+    VISITORS.forEach(function(v){ if (dayIdx >= v.meet && !st.met[v.id]){ st.met[v.id] = today; changed = true; } });
+    if (changed) save();
+  }
+  document.body.classList.add('sl-snow-week');
+  /* ---- stage overlays: tint, snow canvas, visitor badge ---- */
+  var stage = document.getElementById('stage');
+  var snowCtx = null, flakes = [], snowRAF = 0;
+  var RM = false; try{ RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if (stage){
+    var tint = document.createElement('div'); tint.id = 'slSnowTint'; stage.appendChild(tint);
+    var sc = document.createElement('canvas'); sc.id = 'slSnowCanvas'; sc.setAttribute('aria-hidden', 'true'); stage.appendChild(sc);
+    if (current){
+      var badge = document.createElement('div'); badge.id = 'slVisitorBadge';
+      badge.innerHTML = current.svg + '<span>\u2744\uFE0F ' + current.name + '</span>';
+      stage.appendChild(badge);
+    }
+    snowCtx = sc.getContext('2d');
+    function sizeSnow(){
+      var w = stage.clientWidth || 960, h = stage.clientHeight || 480;
+      sc.width = w; sc.height = h;
+      flakes = [];
+      var n = Math.max(30, Math.min(90, Math.round(w / 12)));
+      for (var i = 0; i < n; i++) flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.2, s: .4 + Math.random() * .9, ph: Math.random() * 6.28 });
+    }
+    function drawSnow(t){
+      if (!snowCtx) return;
+      var w = sc.width, h = sc.height;
+      snowCtx.clearRect(0, 0, w, h);
+      snowCtx.fillStyle = 'rgba(240,248,255,.9)';
+      for (var i = 0; i < flakes.length; i++){
+        var f = flakes[i];
+        snowCtx.beginPath();
+        snowCtx.arc(f.x + Math.sin(t / 1600 + f.ph) * 8, f.y, f.r, 0, 6.2832);
+        snowCtx.fill();
+      }
+    }
+    function tick(t){
+      for (var i = 0; i < flakes.length; i++){
+        var f = flakes[i];
+        f.y += f.s; if (f.y > sc.height + 4){ f.y = -4; f.x = Math.random() * sc.width; }
+      }
+      drawSnow(t || 0);
+      snowRAF = requestAnimationFrame(tick);
+    }
+    sizeSnow();
+    window.addEventListener('resize', function(){ sizeSnow(); if (RM) drawSnow(0); });
+    if (RM) drawSnow(0); else snowRAF = requestAnimationFrame(tick);
+  }
+  noteMet();
+  /* ---- menu card: injected beside the game's own Daily Level block ---- */
+  function metLine(){
+    return VISITORS.map(function(v){
+      if (st.met[v.id]) return '\u2713 ' + v.name;
+      var d = new Date(2026, 11, 7 + v.meet);
+      return v.name + ' arrives ' + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }).join(' \u00B7 ');
+  }
+  function injectCard(){
+    var card = document.getElementById('overlayCard');
+    if (!card || card.querySelector('#slSnowCard')) return;
+    var dailyBtn = card.querySelector('#ovDaily');
+    if (!dailyBtn || !current) return;
+    var div = document.createElement('div');
+    div.className = 'sl-snow-card'; div.id = 'slSnowCard';
+    div.innerHTML =
+      '<div style="font-weight:800;font-size:17px">\u2744\uFE0F Snowfall Week \u2014 Day ' + (dayIdx + 1) + ' of 7</div>' +
+      '<div class="sl-vis">' + current.svg + '<div style="text-align:left"><b>' + current.name + '</b> is visiting today!<br><span style="font-size:13px">' + current.blurb + '</span></div></div>' +
+      '<div style="font-size:13.5px">This week\u2019s Daily Levels come with snowfall light and falling snow \u2014 same leaps, same stars, just a wintry glow.</div>' +
+      '<p style="margin:8px 0 0"><button type="button" class="btn" id="slSnowDaily">\u2744\uFE0F Play Today\u2019s Snowfall Daily Level</button></p>' +
+      '<div class="sl-met">' + metLine() + '</div>';
+    var anchor = dailyBtn.closest ? dailyBtn.closest('p') : dailyBtn;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(div, anchor.nextSibling);
+    else card.appendChild(div);
+    noteMet();
+    var btn = div.querySelector('#slSnowDaily');
+    if (btn) btn.addEventListener('click', function(){ var d = document.getElementById('ovDaily'); if (d) d.click(); });
+    var ml = div.querySelector('.sl-met'); if (ml) ml.textContent = metLine();
+  }
+  var oc = document.getElementById('overlayCard');
+  if (oc && typeof MutationObserver !== 'undefined')
+    new MutationObserver(injectCard).observe(oc, { childList: true, subtree: true });
+  injectCard();
+  window.__slSnowfall = { active: true, today: today, day: dayIdx + 1, visitor: current ? current.id : null, state: function(){ return st; } };
+}catch(e){} })();
+</script>
 </body>
 </html>
