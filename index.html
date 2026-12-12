@@ -4293,5 +4293,149 @@ window.__slDec10Shadow={ canvas:ov, count:function(){ return lastCount; }, floor
 })();
 </script>
 
+
+<!-- DEC12 #27: Starlight Leap Light-Beam Constellation Route (additive; visual overlay only, Daily Level only) -->
+<style id="sl-dec12-style">
+#sl-dec12-beam{position:absolute;pointer-events:none;z-index:5}
+</style>
+<script id="sl-dec12-script">
+(function(){
+'use strict';
+/* Starlight Leap — Light-Beam Constellation Route (Dec 12, idea #27).
+   DAILY LEVEL ONLY. The constellation points are the level's REAL shards:
+   their positions are read from the live world object (world.shards, built
+   by buildWorld() from LEVELS[level].shards as {x: tx*TILE+20, y: ty*TILE+20}),
+   snapshotted when a world is first seen (so the Star Magnet power-up
+   drifting a shard mid-flight never bends the route) and ordered spatially
+   (left to right, then top to bottom — the order you meet them leaping
+   across the level). The route starts at the level's real spawn point
+   (world.spawn). Each shard collected DURING a Daily run draws one
+   persistent light-beam segment, from the previous constellation point
+   (the preceding shard in spatial order, or the spawn for the first
+   point) to that shard's position, so the constellation visibly draws
+   itself in light as you leap. The full un-drawn route shows only as a
+   faint dotted guide. Purely visual overlay on its own canvas: it only
+   READS window.world / window.run / window.cam — physics, scoring,
+   shard counts and saves are untouched. The only storage is this
+   module's own counter key (beams/routes drawn, for the harness). */
+var KEY='starlightleap.dec12.beamroute.v1';
+var MARKER='sl-dec12-beam';
+function store(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
+function saveStore(p){ try{ var d=store(); for(var k in p) d[k]=p[k]; localStorage.setItem(KEY,JSON.stringify(d)); }catch(e){} }
+var cv=document.getElementById('game');
+if(!cv) return;
+var host=cv.parentElement;
+if(!host) return;
+try{ if(getComputedStyle(host).position==='static') host.style.position='relative'; }catch(e){}
+var ov=document.createElement('canvas');
+ov.id=MARKER;
+ov.setAttribute('data-dec12-beamroute','1');
+ov.setAttribute('aria-hidden','true');
+host.appendChild(ov);
+var ctx=ov.getContext('2d');
+var curWorld=null, points=[], origin=null, wasTaken={}, segments=[], dailyRun=false;
+function isDaily(){
+  try{
+    if(window.run && window.run.dailyKey) return true;
+    if(document.body && document.body.classList && document.body.classList.contains('sl-daily')) return true;
+  }catch(e){}
+  return false;
+}
+function resetFor(w){
+  curWorld=w; points=[]; origin=null; wasTaken={}; segments=[];
+  dailyRun=isDaily();
+  if(w && Array.isArray(w.shards)){
+    points=w.shards.map(function(sh){ return { idx:sh.idx, x:sh.x, y:sh.y }; });
+    points.sort(function(a,b){ return (a.x-b.x) || (a.y-b.y); });
+    for(var i=0;i<w.shards.length;i++) wasTaken[w.shards[i].idx]=!!w.shards[i].taken;
+    if(w.spawn) origin={ x:w.spawn.x+13, y:w.spawn.y+15 };
+  }
+}
+function prevPointFor(pt){
+  var k=points.indexOf(pt);
+  if(k>0) return points[k-1];
+  return origin;
+}
+setInterval(function(){
+  try{
+    var w=window.world||null;
+    if(w!==curWorld) resetFor(w);
+    if(!w || !Array.isArray(w.shards)) return;
+    if(!dailyRun) dailyRun=isDaily();
+    for(var i=0;i<w.shards.length;i++){
+      var sh=w.shards[i];
+      if(sh.taken && !wasTaken[sh.idx]){
+        wasTaken[sh.idx]=true;
+        if(dailyRun){
+          var pt=null;
+          for(var j=0;j<points.length;j++) if(points[j].idx===sh.idx) pt=points[j];
+          if(pt){
+            var from=prevPointFor(pt);
+            if(from) segments.push({ from:{x:from.x, y:from.y}, to:{x:pt.x, y:pt.y}, idx:sh.idx });
+            var d=store(); saveStore({ beams:(d.beams||0)+1 });
+            if(segments.length>=points.length && points.length>0){
+              var d2=store(); if(d2.lastRouteWorld!==w) saveStore({ routes:(d2.routes||0)+1, lastRouteWorld:w });
+            }
+          }
+        }
+      } else if(!sh.taken) wasTaken[sh.idx]=false;
+    }
+  }catch(e){}
+},80);
+function draw(){
+  try{
+    var r=cv.getBoundingClientRect();
+    if(r.width>0 && r.height>0){
+      if(ov.width!==Math.round(r.width) || ov.height!==Math.round(r.height)){
+        ov.width=Math.round(r.width); ov.height=Math.round(r.height);
+        ov.style.left=cv.offsetLeft+'px'; ov.style.top=cv.offsetTop+'px';
+        ov.style.width=r.width+'px'; ov.style.height=r.height+'px';
+      }
+      ctx.clearRect(0,0,ov.width,ov.height);
+      var w=curWorld, state=window.state;
+      if(w && dailyRun && state==='play' && points.length){
+        var cam=window.cam||{x:0,y:0};
+        var vw=window.VIEW_W||960, vh=window.VIEW_H||480;
+        function px(p){ return [ (p.x-cam.x)/vw*ov.width, (p.y-cam.y)/vh*ov.height ]; }
+        /* faint dotted guide: the whole constellation route, not yet lit */
+        ctx.save();
+        ctx.strokeStyle='rgba(154,180,255,0.28)'; ctx.lineWidth=1.5; ctx.setLineDash([2,7]);
+        ctx.beginPath();
+        var chain=origin? [origin].concat(points) : points.slice();
+        chain.forEach(function(p,i){ var s=px(p); if(i===0) ctx.moveTo(s[0],s[1]); else ctx.lineTo(s[0],s[1]); });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        points.forEach(function(p){ var s=px(p); ctx.fillStyle='rgba(200,214,255,0.5)'; ctx.beginPath(); ctx.arc(s[0],s[1],3,0,7); ctx.fill(); });
+        ctx.restore();
+        /* the lit beams: one persistent segment per collected shard */
+        segments.forEach(function(seg){
+          var a=px(seg.from), b=px(seg.to);
+          ctx.save();
+          ctx.strokeStyle='rgba(255,230,109,0.30)'; ctx.lineWidth=7; ctx.lineCap='round';
+          ctx.shadowColor='rgba(255,230,109,0.9)'; ctx.shadowBlur=14;
+          ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+          ctx.strokeStyle='rgba(255,247,221,0.95)'; ctx.lineWidth=2.2;
+          ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle='#fff7dd'; ctx.strokeStyle='#ffe66d'; ctx.lineWidth=2;
+          ctx.beginPath(); ctx.arc(b[0],b[1],6,0,7); ctx.fill(); ctx.stroke();
+        });
+        ov.setAttribute('data-beam-count', String(segments.length));
+      } else {
+        ov.setAttribute('data-beam-count','0');
+      }
+    }
+  }catch(e){}
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+window.__slDec12Beam={ key:KEY, marker:MARKER, canvas:ov,
+  points:function(){ return points.slice(); },
+  segments:function(){ return segments.slice(); },
+  isDaily:function(){ return dailyRun; },
+  store:store };
+})();
+</script>
+
 </body>
 </html>
