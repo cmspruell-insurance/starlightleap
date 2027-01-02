@@ -5464,5 +5464,64 @@ render();
 })();
 </script>
 <!-- /JAN1 starlightleap #32 -->
+
+<!-- JAN2 starlightleap #24 -->
+<section class="d02" id="jan2-starlightleap-24">
+<style>
+.d02{border:2px solid #C62828;border-radius:16px;padding:16px;margin:22px auto;max-width:560px;background:#fff;color:#212121;font-family:inherit}
+.d02 h3{margin:0 0 6px;font-size:1.12rem;color:#C62828}
+.d02 p{margin:4px 0;line-height:1.45}
+.d02 .status{font-weight:700;margin-top:10px;min-height:1.3em}
+.d02 button{font-size:1rem;padding:12px 14px;border-radius:12px;border:2px solid #C62828;background:#fff;color:#212121;cursor:pointer;min-height:48px}
+.d02 button.done{background:#C62828;color:#fff}
+.d02 button:active{transform:scale(.97)}
+.d02 input[type=text],.d02 textarea,.d02 select{font-size:1rem;padding:11px;border-radius:10px;border:2px solid #9E9E9E;width:100%;box-sizing:border-box;margin:4px 0;min-height:48px}
+.d02 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.d02 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.d02 .grid .cell{min-height:56px;font-size:1.2rem}
+.d02 .card{border:2px dashed #C62828;border-radius:12px;padding:12px;margin:10px 0;background:#FFEBEE}
+.d02 .big{font-size:1.3rem;text-align:center;padding:8px}
+.d02 .scene{font-size:1.6rem;text-align:center;padding:10px;letter-spacing:.1em}
+.d02 .bar{height:12px;background:#FFCDD2;border-radius:6px;overflow:hidden;margin:8px 0}
+.d02 .bar i{display:block;height:100%;background:linear-gradient(90deg,#FFD54F,#FF8F00);width:0%}
+.d02 .flip{transform:rotate(180deg);border:1px dashed #9E9E9E;border-radius:12px;padding:10px;margin:10px 0}
+.d02 ul.lst{list-style:none;padding:0;margin:8px 0}
+.d02 ul.lst li{border:1px solid #E0E0E0;border-radius:10px;padding:8px 10px;margin:6px 0}
+.d02 .holdbar{height:10px;background:#FFCDD2;border-radius:6px;overflow:hidden;margin:8px 0}
+.d02 .holdbar i{display:block;height:100%;background:#C62828;width:0%}
+body.fm-on section.d02{display:none!important}
+</style>
+<h3>🪝 Sticky-Star Swing</h3>
+<p>One Daily Level variant with NO jump button: tap the next star to throw Nova’s limb-star to it, release — it sticks — and swing across. Reach too far and you fall back to the last stuck star. Scoring unchanged.</p><div class="grid stars"></div><p>Swing chain: <strong class="path">— grab the first star —</strong></p>
+<p class="status" role="status"></p>
+</section>
+<script>
+(function(){
+var root=document.getElementById('jan2-starlightleap-24');
+if(!root) return;
+var KEY='jan2.starlightleap.24.v1';
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
+function save(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
+function say(t){ root.querySelector('.status').textContent=t; }
+
+var d=load(); if(typeof d.at!=='number') d.at=-1;
+function render(){
+ var g=root.querySelector('.stars'); g.innerHTML='';
+ for(var i=0;i<5;i++){ (function(i){ var b=document.createElement('button'); b.type='button'; b.className='cell'; b.textContent= i<=d.at?'⭐':'✦'; b.addEventListener('click', function(){ tap(i); }); g.appendChild(b); })(i); }
+ root.querySelector('.path').textContent= d.at<0?'— grab the first star —':('Stuck on star '+(d.at+1)+' of 5');
+ if(d.at>=4) say('Across! 🌀 Five sticky grabs, zero jump button — movement WAS grabbing.');
+ else say(d.at<0?'Tap star 1 to grab hold.':'Swing: tap the NEXT star — one step only, reach further and you fall.');
+}
+function tap(i){
+ if(d.at<0){ if(i===0){ d.at=0; save(d); render(); } else say('Start at the first star.'); return; }
+ if(i===d.at+1){ d.at=i; save(d); render(); }
+ else if(i<=d.at){ say('Already stuck there.'); }
+ else { say('Too far — you fell back to the last stuck star. Ridiculous falls included, by design.'); }
+}
+render();
+
+})();
+</script>
+<!-- /JAN2 starlightleap #24 -->
 </body>
 </html>
